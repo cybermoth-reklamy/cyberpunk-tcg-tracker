@@ -1,5 +1,5 @@
 // Service worker: działanie offline. Przy zmianie plików podbij wersję.
-const CACHE = 'cptcg-v1.0.0';
+const CACHE = 'cptcg-v1.1.0';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

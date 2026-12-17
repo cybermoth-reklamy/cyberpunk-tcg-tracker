@@ -3,6 +3,7 @@
 Prosta aplikacja mobilna (PWA) do ręcznego zapisywania wyników meczy Bo3 w Cyberpunk TCG.
 
 - **Talie:** 3 Legendy i kolory. Kolory ustawiają się z Legend, można też je zaznaczyć ręcznie.
+- **Import talii z oficjalnego deck buildera** (cyberpunktcg.com): w builderze Export deck → Format *Text List* albo *Melee* → Copy, a w aplikacji Talie → „Importuj z deck buildera” → wklej. Aplikacja rozpoznaje nazwę talii i 3 Legendy, a lista kart zapisuje się przy talii.
 - **Mecze:** wynik (2-0, 2-1, 1-2, 0-2, 1-1, ID, BYE), kto zaczynał grę 1, archetyp przeciwnika (0–3 Legendy i kolory), data, notatka.
 - **Turnieje:** opcjonalne. Mecz bez turnieju jest meczem towarzyskim.
 - **Statystyki:** liczba meczy Bo3, win% = W/(W+L+D), rekord W-L-D, bilans gier, win% przy rozpoczynaniu i przy grze jako drugi, win% na archetypy przeciwników (po trójce Legend, po kolorach albo po pojedynczej Legendzie). Filtry: talia, turniej. BYE nie wlicza się do win%.

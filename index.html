@@ -130,7 +130,7 @@ details>summary{cursor:pointer;color:var(--mut);font-size:14px;margin:14px 2px 8
 <div id="sheet" class="hidden"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const STORE = 'cptcg-tracker-v1';
 
 /* ---------- Kolory gry ---------- */
@@ -386,12 +386,60 @@ function deckCard(d){
     <div class="btnrow" style="margin-top:10px"><button class="btn sec2" data-a="deckStats" data-id="${d.id}">Statystyki</button><button class="btn sec2" data-a="editDeck" data-id="${d.id}">Edytuj</button></div></div>`;
 }
 function viewDecks(){
-  let h = `<button class="btn" data-a="newDeck" style="margin-bottom:12px">+ Nowa talia</button>`;
+  let h = `<button class="btn" data-a="newDeck">+ Nowa talia</button><button class="btn sec2" data-a="importDeck" style="margin-bottom:12px">⇩ Importuj z deck buildera</button>`;
   const act = D.decks.filter(d=>!d.archived), arc = D.decks.filter(d=>d.archived);
   if(!D.decks.length) return h + `<div class="empty">Nie masz jeszcze talii. Talia to Twoje 3 Legendy i kolory.</div>`;
   h += act.map(deckCard).join('');
   if(arc.length) h += `<details ${S.showArchived?'open':''}><summary data-a="toggleArch">Zarchiwizowane (${arc.length})</summary>${arc.map(deckCard).join('')}</details>`;
   return h;
+}
+
+/* ---------- Import listy z oficjalnego deck buildera (cyberpunktcg.com) ----------
+   Obsługiwane formaty eksportu buildera (okno „Export Deck” → Copy):
+   • „Text List”:  # Nazwa / // Legends (3) / 1 V: Streetkid / // Units (30) / 3 Nazwa karty …
+   • „Melee”:      MainDeck / 3 Karta | Podtytuł / Legends / 1 V | Streetkid / Sideboard …
+   Linia karty: „3 Nazwa”, „3x Nazwa” albo „Nazwa x3”. */
+const SECTION_MAP = { maindeck:'deck','main deck':'deck',main:'deck',deck:'deck',unit:'deck',units:'deck',gear:'deck',gears:'deck',
+  program:'deck',programs:'deck',legend:'legends',legends:'legends',sideboard:'sideboard','side deck':'sideboard' };
+function sectionOf(line){
+  const t = line.trim().replace(/^\/\/\s*/,'').replace(/\s*\(\d+\)$/,'').replace(/:$/,'').trim().toLowerCase();
+  return SECTION_MAP[t] || null;
+}
+const normName = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’'`]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+function matchLegend(name, allowBaseOnly){
+  const n = normName(name), all = allLegends();
+  const full = all.find(l => normName(l.base+' '+(l.sub||'')) === n);
+  if(full || !allowBaseOnly) return full || null;
+  const byBase = all.filter(l => normName(l.base) === n);
+  return byBase.length===1 ? byBase[0] : null;
+}
+function parseDecklist(text){
+  let name = '', sec = null, sawLegends = false;
+  const cards = [];
+  for(const raw of String(text||'').split(/\r?\n/)){
+    const line = raw.trim(); if(!line) continue;
+    if(line.startsWith('#') && !line.startsWith('##')){ name = line.slice(1).trim(); continue; }
+    const s = sectionOf(line); if(s){ sec = s; if(s==='legends') sawLegends = true; continue; }
+    if(line.startsWith('//') || line.startsWith('##')) continue;
+    let m = line.match(/^(\d+)x?\s+(.+)$/), q, nm;
+    if(m){ q = +m[1]; nm = m[2].trim(); }
+    else if((m = line.match(/^(.+?)\s*x(\d+)$/))){ nm = m[1].trim(); q = +m[2]; }
+    else continue;
+    cards.push({q, nm, sec});
+  }
+  const legends = [], unknown = [];
+  let legendCards;
+  if(sawLegends) legendCards = cards.filter(c => c.sec==='legends');
+  else legendCards = cards.filter(c => matchLegend(c.nm, false));   // brak sekcji: tylko pełne nazwy Legend
+  for(const c of legendCards){
+    const l = matchLegend(c.nm, true);
+    if(l){ if(!legends.includes(l.id)) legends.push(l.id); }
+    else if(!unknown.includes(c.nm)) unknown.push(c.nm);
+  }
+  const legSet = new Set(legendCards);
+  const deckCards = cards.filter(c => !legSet.has(c) && c.sec!=='sideboard').reduce((a,c)=>a+c.q,0);
+  const sideCards = cards.filter(c => c.sec==='sideboard').reduce((a,c)=>a+c.q,0);
+  return { name, legends, unknown, deckCards, sideCards, cardLines: cards.length };
 }
 
 /* ---------- Widok: Turnieje ---------- */
@@ -464,7 +512,8 @@ function renderSheet(){
   else if(F.kind==='deck'){ title = F.id ? 'Edytuj talię' : 'Nowa talia'; body = formDeck(); }
   else if(F.kind==='tour'){ title = F.id ? 'Edytuj turniej' : 'Nowy turniej'; body = formTour(); }
   else if(F.kind==='legend'){ title = 'Nowa Legenda'; body = formLegend(); }
-  foot = `<button class="btn sec2" data-a="cancel" style="flex:1">Anuluj</button><button class="btn" data-a="save" style="flex:2">Zapisz</button>`;
+  else if(F.kind==='import'){ title = 'Import z deck buildera'; body = formImport(); }
+  foot = `<button class="btn sec2" data-a="cancel" style="flex:1">Anuluj</button><button class="btn" data-a="save" style="flex:2">${F.kind==='import'?'Dalej →':'Zapisz'}</button>`;
   $('#sheet').innerHTML = `<header><button class="iconbtn" data-a="cancel" aria-label="Zamknij">✕</button><h1>${title}</h1></header><div class="sbody">${body}</div><div class="sfoot">${foot}</div>`;
   $('#sheet').scrollTop = keepScroll;
 }
@@ -532,9 +581,35 @@ function formMatch(){
 function formDeck(){
   let h = `<label class="f">Legendy talii (3, różne nazwy)</label>` + legendPicker();
   h += `<label class="f">Nazwa talii</label><input type="text" data-f="name" value="${esc(F.name)}" placeholder="puste = nazwy Legend">`;
+  if(F.decklist) h += `<details><summary>Lista kart z deck buildera</summary><pre style="white-space:pre-wrap;font-size:12.5px;background:var(--bg3);border-radius:10px;padding:10px;margin:0">${esc(F.decklist)}</pre></details>`;
   if(F.id){
     h += `<label class="f">Status</label><div class="seg"><button class="${!F.archived?'on':''}" data-a="arch" data-v="0">Aktywna</button><button class="${F.archived?'on':''}" data-a="arch" data-v="1">Zarchiwizowana</button></div>`;
     h += `<button class="btn danger" data-a="delDeck" style="margin-top:20px">Usuń talię</button>`;
+  }
+  return h;
+}
+const cardsPl = n => `${n} ${n===1?'karta':(n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14))?'karty':'kart'}`;
+function formImport(){
+  let h = `<div class="card" style="margin-top:12px"><div class="small">
+    <b>Jak skopiować talię:</b> na cyberpunktcg.com otwórz swoją talię w deck builderze → ikona <b>Export deck</b> → Format <b>Text List</b> (albo <b>Melee</b>) → <b>Copy</b>. Potem wklej tekst poniżej.</div></div>`;
+  if(navigator.clipboard && navigator.clipboard.readText) h += `<button class="btn sec2" data-a="pasteClip">Wklej ze schowka</button>`;
+  h += `<label class="f">Lista talii</label><textarea data-f="text" style="min-height:160px;font-family:ui-monospace,monospace;font-size:13.5px" placeholder="# Nazwa talii&#10;&#10;// Legends (3)&#10;1 V: Streetkid&#10;1 Adam Smasher: Ender of Legends&#10;1 Dum Dum: Maelstrom Triggerman&#10;&#10;// Units (30)&#10;3 …">${esc(F.text)}</textarea>`;
+  h += `<button class="btn sec2" data-a="parseImport" style="margin-top:8px">Rozpoznaj</button>`;
+  const P = F.parsed;
+  if(P){
+    const total = P.legends.length + P.unknown.length;
+    h += `<div class="sec">Wynik</div><div class="card">`;
+    h += `<div class="small">Nazwa talii</div><div style="margin:2px 0 10px"><b>${P.name ? esc(P.name) : '<span class="unk">brak – nazwę ustawisz w kolejnym kroku</span>'}</b></div>`;
+    h += `<div class="small">Rozpoznane Legendy (${P.legends.length}/3)</div><div style="margin:4px 0 10px">${P.legends.length ? archHTML(P.legends, []) : '<span class="unk">żadnej</span>'}</div>`;
+    if(P.unknown.length){
+      h += `<div class="small" style="color:var(--loss)">Nie znam tych Legend (np. z nowego dodatku). Wybierz kolor, a dodam je do listy – albo zostaw bez koloru, żeby pominąć:</div>`;
+      P.unknown.forEach((nm,i)=>{ h += `<div class="pick" style="margin-top:6px;flex-wrap:wrap"><span class="lp" style="flex:1 1 100%">${esc(nm)}</span>${CO.map(c=>`<button class="cchip c${c} ${F.newColors[i]===c?'on':''}" style="width:40px;height:34px" data-a="impColor" data-i="${i}" data-c="${c}">${c}</button>`).join('')}</div>`; });
+    }
+    h += `<div class="small" style="margin-top:10px">Talia główna: ${cardsPl(P.deckCards)}${P.sideCards?` · sideboard: ${cardsPl(P.sideCards)}`:''}</div>`;
+    if(total>3) h += `<div class="small" style="color:var(--loss);margin-top:8px">W tekście jest ${total} Legend – talia może mieć tylko 3. Popraw listę.</div>`;
+    else if(!P.cardLines) h += `<div class="small" style="color:var(--loss);margin-top:8px">Nie znalazłem żadnych linii z kartami. Czy to na pewno lista z deck buildera?</div>`;
+    else if(total<3) h += `<div class="small" style="margin-top:8px">Brakujące Legendy dobierzesz w następnym kroku.</div>`;
+    h += `</div>`;
   }
   return h;
 }
@@ -577,9 +652,17 @@ const A = {
       manualColors: m.opp.colors.filter(c=>!lc.includes(c)), ptab:'all', date:m.date, note:m.note||'', created:m.created });
   },
   newDeck(){ openSheet({ kind:'deck', id:null, name:'', legends:[], manualColors:[], ptab:'all', archived:false }); },
+  importDeck(){ openSheet({ kind:'import', text:'', parsed:null, newColors:{} }); },
+  parseImport(){ if(!F.text.trim()) return toast('Wklej najpierw listę talii'); F.parsed = parseDecklist(F.text); F.newColors = {}; renderSheet(); },
+  async pasteClip(){
+    try{ const t = await navigator.clipboard.readText(); if(!t || !t.trim()) return toast('Schowek jest pusty');
+      F.text = t; F.parsed = parseDecklist(t); F.newColors = {}; renderSheet(); }
+    catch(e){ toast('Brak dostępu do schowka – wklej ręcznie w pole poniżej'); }
+  },
+  impColor(el){ const i = el.dataset.i, c = el.dataset.c; F.newColors[i] = F.newColors[i]===c ? undefined : c; renderSheet(); },
   sheetNewDeck(){ F = { kind:'deck', id:null, name:'', legends:[], manualColors:[], ptab:'all', archived:false, thenMatch:true }; renderSheet(); },
   editDeck(el){ const d = deckById(el.dataset.id); if(!d) return; const lc = legColors(d.legends);
-    openSheet({ kind:'deck', id:d.id, name:d.name, legends:[...d.legends], manualColors:d.colors.filter(c=>!lc.includes(c)), ptab:'all', archived:!!d.archived }); },
+    openSheet({ kind:'deck', id:d.id, name:d.name, legends:[...d.legends], manualColors:d.colors.filter(c=>!lc.includes(c)), ptab:'all', archived:!!d.archived, decklist:d.decklist||'' }); },
   deckStats(el){ S.sf.deck = el.dataset.id; S.sf.tour='all'; S.tab='stats'; S.detail=null; render(); window.scrollTo(0,0); },
   toggleArch(){ S.showArchived = !S.showArchived; },
   newTour(){ openSheet({ kind:'tour', id:null, name:'', date:today(), deckId: D.settings.lastDeckId && deckById(D.settings.lastDeckId) ? D.settings.lastDeckId : '', notes:'' }); },
@@ -649,6 +732,7 @@ const SAVE = {
     if(!F.legends.length && !F.manualColors.length) return toast('Wybierz Legendy lub kolory talii');
     const name = F.name.trim() || sortLegIds(F.legends).map(id=>LEG.get(id)?.base).join(' / ') || finalColors().join('');
     const d = { id:F.id || uid(), name, legends:[...F.legends], colors:finalColors(), archived:!!F.archived, created: (F.id && deckById(F.id)?.created) || Date.now() };
+    if(F.decklist) d.decklist = F.decklist;
     const i = D.decks.findIndex(x=>x.id===d.id);
     if(i>=0) D.decks[i] = d; else D.decks.push(d);
     save();
@@ -664,6 +748,26 @@ const SAVE = {
     save(); const isNew = i<0; closeSheet();
     if(isNew){ S.tab='tours'; S.detail = {type:'tour', id:t.id}; render(); }
     toast('Turniej zapisany');
+  },
+  import(){
+    if(!F.text.trim()) return toast('Wklej najpierw listę talii');
+    if(!F.parsed) { F.parsed = parseDecklist(F.text); F.newColors = {}; renderSheet(); }
+    const P = F.parsed;
+    if(!P.cardLines) return toast('Nie rozpoznano listy talii');
+    if(P.legends.length + P.unknown.length > 3) return toast('Lista ma więcej niż 3 Legendy');
+    const legends = [...P.legends];
+    P.unknown.forEach((nm,i)=>{
+      const c = F.newColors[i]; if(!c) return;
+      const parts = nm.split(/\s*(?::|\||\s[-–—]\s)\s*/);
+      const l = { id:'custom-'+uid(), base:parts[0].trim(), sub:parts.slice(1).join(' - ').trim(), c };
+      D.customLegends.push(l); legends.push(l.id);
+    });
+    save();
+    const bases = legends.map(id=>LEG.get(id)?.base.toLowerCase());
+    if(new Set(bases).size !== bases.length) toast('Uwaga: dwie Legendy o tej samej nazwie – popraw wybór');
+    F = { kind:'deck', id:null, name:P.name, legends, manualColors:[], ptab:'all', archived:false, decklist:F.text.trim() };
+    renderSheet(); $('#sheet').scrollTop = 0;
+    toast('Sprawdź i zapisz talię');
   },
   legend(){
     if(!F.base.trim()) return toast('Podaj nazwę Legendy');
@@ -723,6 +827,11 @@ document.addEventListener('change', e => {
   }
   if(el.dataset.a==='sfDeck'){ S.sf.deck = el.value; render(); }
   if(el.dataset.a==='sfTour'){ S.sf.tour = el.value; render(); }
+});
+document.addEventListener('paste', e => {
+  const el = e.target;
+  if(F && F.kind==='import' && el.dataset && el.dataset.f==='text')
+    setTimeout(()=>{ F.text = el.value; F.parsed = parseDecklist(F.text); F.newColors = {}; renderSheet(); }, 0);
 });
 window.addEventListener('storage', e => { if(e.key===STORE){ D = load(); rebuildLegends(); if(!F) render(); } });
 
