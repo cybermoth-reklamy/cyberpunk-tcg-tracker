@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161b">
+<meta name="color-scheme" content="dark light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CP Tracker">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>CP TCG Tracker</title>
+<style>
+:root{
+  --bg:#14161b; --bg2:#1c1f26; --bg3:#262a33; --line:#323743;
+  --fg:#eef0f4; --mut:#9aa1ae;
+  --acc:#f2c200; --accfg:#1a1a1a;
+  --win:#2fa35f; --loss:#e0484d; --draw:#8a8f99; --bye:#4d6fb3;
+  --cR:#e5484d; --cG:#2f9e5b; --cB:#3b82f6; --cY:#f2c200;
+  --r:12px;
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+@media (prefers-color-scheme: light){
+  :root{--bg:#f4f5f7;--bg2:#ffffff;--bg3:#e9ebef;--line:#d7dae0;--fg:#15171c;--mut:#5f6673;}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding-top:var(--safe-t)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+header{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);min-height:52px}
+header h1{font-size:19px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{background:none;border:0;padding:6px 10px;font-size:22px;line-height:1;color:var(--fg);border-radius:8px}
+main{padding:12px 12px calc(84px + var(--safe-b))}
+nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--bg2);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
+nav#tabs button{flex:1;background:none;border:0;padding:8px 2px 9px;font-size:11px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav#tabs button .ti{display:block}
+nav#tabs button.on{color:var(--acc)}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:12px}
+.card h2,.sec{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 8px;font-weight:600}
+.sec{margin:18px 2px 8px}
+.btn{display:block;width:100%;border:0;border-radius:var(--r);padding:14px;font-weight:700;font-size:16px;background:var(--acc);color:var(--accfg);text-align:center}
+.btn.sec2{background:var(--bg3);color:var(--fg);font-weight:600}
+.btn.danger{background:transparent;color:var(--loss);border:1px solid var(--loss)}
+.btn+.btn{margin-top:8px}
+.btnrow{display:flex;gap:8px}.btnrow .btn{margin:0}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi{background:var(--bg3);border-radius:10px;padding:10px 8px;text-align:center}
+.kpi b{display:block;font-size:22px;line-height:1.15}
+.kpi span{font-size:12px;color:var(--mut)}
+.list{display:flex;flex-direction:column;gap:6px}
+.row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:10px}
+.row .mid{flex:1;min-width:0}
+.meta{display:block;font-size:12.5px;color:var(--mut);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.res{flex:none;min-width:48px;text-align:center;font-weight:800;border-radius:8px;padding:8px 4px;color:#fff;font-size:15px}
+.rW{background:var(--win)}.rL{background:var(--loss)}.rD{background:var(--draw)}.rB{background:var(--bye)}
+.dot{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-size:10.5px;font-weight:800;color:#fff;flex:none;vertical-align:-3px}
+.cR{background:var(--cR)}.cG{background:var(--cG)}.cB{background:var(--cB)}.cY{background:var(--cY);color:#1a1a1a}
+.arch{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.lp{display:inline-flex;align-items:center;gap:5px;font-size:14.5px}
+.lp small{color:var(--mut)}
+.unk{color:var(--mut);font-style:italic}
+.pct{font-weight:700}
+.pg{color:var(--win)}.pb{color:var(--loss)}.pm{color:#d9a400}
+.bar{height:5px;background:var(--bg3);border-radius:3px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--win)}
+.mu{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.mu:last-child{border-bottom:0}
+.mu .nums{text-align:right;font-size:13px;color:var(--mut);white-space:nowrap}
+.mu .nums .pct{font-size:17px;display:block}
+.seg{display:flex;background:var(--bg3);border-radius:10px;padding:3px;gap:3px;margin-bottom:10px}
+.seg button{flex:1;border:0;background:none;padding:8px 4px;border-radius:8px;font-size:13.5px;color:var(--mut);font-weight:600}
+.seg button.on{background:var(--bg2);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+label.f{display:block;font-size:13px;color:var(--mut);margin:14px 2px 6px;font-weight:600}
+select,input[type=text],input[type=date],textarea{width:100%;background:var(--bg3);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px}
+textarea{min-height:70px;resize:vertical}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.filters select{padding:9px 10px;font-size:14.5px}
+.resgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.resgrid button{border:2px solid transparent;border-radius:10px;padding:13px 0;font-weight:800;font-size:17px;color:#fff;opacity:.45}
+.resgrid button.on{opacity:1;border-color:var(--fg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--bg3);border-radius:999px;padding:7px 12px;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.chip.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,var(--bg3))}
+.cchip{width:46px;height:40px;border-radius:10px;border:2px solid transparent;font-weight:800;color:#fff;opacity:.3}
+.cchip.cY{color:#1a1a1a}
+.cchip.on{opacity:1;border-color:var(--fg)}
+.cchip.lock{opacity:1;border-style:dashed;border-color:var(--fg)}
+.picked{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.pick{display:flex;align-items:center;gap:8px;background:var(--bg3);border-radius:10px;padding:8px 10px}
+.pick .lp{flex:1}
+.pick button{background:none;border:0;font-size:20px;color:var(--mut);padding:0 4px}
+.slot{border:1px dashed var(--line);border-radius:10px;padding:9px 10px;color:var(--mut);font-size:14px}
+.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.lgrid button{display:flex;align-items:center;gap:7px;text-align:left;background:var(--bg3);border:2px solid transparent;border-radius:10px;padding:8px;font-size:13.5px;line-height:1.2;min-height:48px}
+.lgrid button small{display:block;color:var(--mut);font-size:11.5px}
+.lgrid button.on{border-color:var(--acc)}
+.lgrid button:disabled{opacity:.35}
+#sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-top:var(--safe-t)}
+#sheet .sbody{padding:4px 14px calc(100px + var(--safe-b))}
+#sheet .sfoot{position:fixed;left:0;right:0;bottom:0;background:var(--bg2);border-top:1px solid var(--line);padding:10px 14px calc(10px + var(--safe-b));display:flex;gap:8px}
+#sheet .sfoot .btn{margin:0}
+.toast{position:fixed;left:50%;bottom:calc(96px + var(--safe-b));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14.5px;z-index:40;max-width:90vw;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.banner{background:color-mix(in srgb,var(--acc) 16%,var(--bg2));border:1px solid var(--acc);border-radius:var(--r);padding:10px 12px;font-size:14px;margin-bottom:12px;display:flex;gap:10px;align-items:center}
+.banner button{margin-left:auto;flex:none;background:var(--acc);color:var(--accfg);border:0;border-radius:8px;padding:7px 10px;font-weight:700}
+.empty{color:var(--mut);text-align:center;padding:26px 10px}
+.small{font-size:13px;color:var(--mut)}
+.lrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.lrow .lp{flex:1}
+.tg{border:1px solid var(--line);background:var(--bg3);border-radius:8px;padding:5px 9px;font-size:13px}
+.tg.off{color:var(--mut)}
+.datehdr{font-size:12.5px;color:var(--mut);margin:12px 2px 2px;font-weight:600}
+details>summary{cursor:pointer;color:var(--mut);font-size:14px;margin:14px 2px 8px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header><button class="iconbtn hidden" id="back" data-a="back" aria-label="Wstecz">‹</button><h1 id="title">Mecze</h1><span id="hdrx"></span></header>
+<main id="view"></main>
+<nav id="tabs">
+  <button data-a="tab" data-t="matches"><svg class="ti" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Mecze</button>
+  <button data-a="tab" data-t="stats"><svg class="ti" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9l7 4"/><circle cx="12" cy="12" r="9"/></svg>Statystyki</button>
+  <button data-a="tab" data-t="decks"><svg class="ti" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="16" rx="2"/><path d="M9 21h9a2 2 0 0 0 2-2V7"/></svg>Talie</button>
+  <button data-a="tab" data-t="tours"><svg class="ti" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Turnieje</button>
+  <button data-a="tab" data-t="more"><svg class="ti" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Więcej</button>
+</nav>
+<div id="sheet" class="hidden"></div>
+<script>
+'use strict';
+const APP_VERSION = '1.0.0';
+const STORE = 'cptcg-tracker-v1';
+
+/* ---------- Kolory gry ---------- */
+const CO = ['R','G','B','Y'];
+const COLORS = { R:'Czerwony', G:'Zielony', B:'Niebieski', Y:'Żółty' };
+
+/* ---------- Legendy: oficjalna baza kart cyberpunktcg.com (api.netdeck.gg), stan na 2026-12-17 ---------- */
+const LEGENDS_SOURCE = 'Oficjalna baza kart cyberpunktcg.com, stan na 17.12.2026 (29 Legend)';
+const BUILTIN = [
+{id:"cb-adam-smasher-ender-of-legends",base:"Adam Smasher",sub:"Ender of Legends",c:"R"},
+{id:"cb-dexter-deshawn-off-the-grid",base:"Dexter DeShawn",sub:"Off the Grid",c:"R"},
+{id:"cb-johnny-silverhand-rocking-renegade",base:"Johnny Silverhand",sub:"Rocking Renegade",c:"R"},
+{id:"cb-rebecca-having-a-moment",base:"Rebecca",sub:"Having a Moment",c:"R",nl:1},
+{id:"cb-royce-psycho-on-the-edge",base:"Royce",sub:"Psycho on the Edge",c:"R"},
+{id:"cb-v-streetkid",base:"V",sub:"Streetkid",c:"R"},
+{id:"cb-yorinobu-arasaka-embracing-destruction",base:"Yorinobu Arasaka",sub:"Embracing Destruction",c:"R"},
+{id:"cb-goro-takemura-hands-unclean",base:"Goro Takemura",sub:"Hands Unclean",c:"G"},
+{id:"cb-goro-takemura-vengeful-bodyguard",base:"Goro Takemura",sub:"Vengeful Bodyguard",c:"G"},
+{id:"cb-hanako-arasaka-daughter-of-the-emperor",base:"Hanako Arasaka",sub:"Daughter of the Emperor",c:"G"},
+{id:"cb-jackie-welles-mama-s-favorite",base:"Jackie Welles",sub:"Mama's Favorite",c:"G"},
+{id:"cb-padre-man-of-the-cross",base:"Padre",sub:"Man of the Cross",c:"G"},
+{id:"cb-panam-palmer-nomad-cavalry",base:"Panam Palmer",sub:"Nomad Cavalry",c:"G"},
+{id:"cb-saburo-arasaka-stubborn-patriarch",base:"Saburo Arasaka",sub:"Stubborn Patriarch",c:"G"},
+{id:"cb-alt-cunningham-soulkiller-architect",base:"Alt Cunningham",sub:"Soulkiller Architect",c:"B"},
+{id:"cb-david-martinez-built-different",base:"David Martinez",sub:"Built Different",c:"B"},
+{id:"cb-evelyn-parker-beautiful-enigma",base:"Evelyn Parker",sub:"Beautiful Enigma",c:"B"},
+{id:"cb-jackie-welles-pour-one-out-for-me",base:"Jackie Welles",sub:"Pour One Out For Me",c:"B"},
+{id:"cb-judy-a-lvarez-braindance-maestro",base:"Judy Álvarez",sub:"Braindance Maestro",c:"B"},
+{id:"cb-lucyna-kushinada-fresh-beginnings",base:"Lucyna Kushinada",sub:"Fresh Beginnings",c:"B"},
+{id:"cb-sasha-yakovleva-won-t-let-you-down",base:"Sasha Yakovleva",sub:"Won't Let You Down",c:"B"},
+{id:"cb-v-corporate-exile",base:"V",sub:"Corporate Exile",c:"B"},
+{id:"cb-wakako-okada-peace-and-harmony",base:"Wakako Okada",sub:"Peace and Harmony",c:"B"},
+{id:"cb-dum-dum-maelstrom-triggerman",base:"Dum Dum",sub:"Maelstrom Triggerman",c:"Y"},
+{id:"cb-kerry-eurodyne-axe-attitude-audience",base:"Kerry Eurodyne",sub:"Axe, Attitude, Audience",c:"Y"},
+{id:"cb-muamar-reyes-el-capita-n",base:"Muamar Reyes",sub:"El Capitán",c:"Y"},
+{id:"cb-river-ward-detective-on-the-hunt",base:"River Ward",sub:"Detective on the Hunt",c:"Y"},
+{id:"cb-rogue-amendiares-preem-solo",base:"Rogue Amendiares",sub:"Preem Solo",c:"Y"},
+{id:"cb-viktor-vektor-sit-down-and-relax",base:"Viktor Vektor",sub:"Sit Down and Relax",c:"Y"},
+];
+
+/* ---------- Wyniki Bo3 ---------- */
+const RESULTS = {
+  '2-0':{o:'W',gw:2,gl:0}, '2-1':{o:'W',gw:2,gl:1},
+  '1-2':{o:'L',gw:1,gl:2}, '0-2':{o:'L',gw:0,gl:2},
+  '1-1':{o:'D',gw:1,gl:1}, 'ID':{o:'D',gw:0,gl:0}, 'BYE':{o:'B',gw:0,gl:0}
+};
+const RES_ORDER = ['2-0','2-1','1-2','0-2','1-1','ID','BYE'];
+
+/* ---------- Dane ---------- */
+function emptyData(){
+  return { v:1, decks:[], tournaments:[], matches:[], customLegends:[],
+    hiddenLegends:['cb-rebecca-having-a-moment'],
+    settings:{ lastDeckId:null, lastTournamentId:null, lastBackup:null } };
+}
+let D = load();
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE);
+    if(!raw) return emptyData();
+    return normalize(JSON.parse(raw));
+  }catch(e){ console.error(e); return emptyData(); }
+}
+function normalize(d){
+  const e = emptyData();
+  const o = Object.assign(e, d || {});
+  o.settings = Object.assign(emptyData().settings, (d && d.settings) || {});
+  for(const k of ['decks','tournaments','matches','customLegends','hiddenLegends']) if(!Array.isArray(o[k])) o[k] = [];
+  o.matches.forEach(m => { m.opp = m.opp || {legends:[],colors:[]}; m.opp.legends = m.opp.legends||[]; m.opp.colors = m.opp.colors||[]; });
+  return o;
+}
+function save(){ localStorage.setItem(STORE, JSON.stringify(D)); rebuildLegends(); }
+
+let LEG = new Map(), DUP = new Set();
+function rebuildLegends(){
+  LEG = new Map(); const cnt = {};
+  for(const l of [...BUILTIN, ...D.customLegends]){ LEG.set(l.id, l); cnt[l.base.toLowerCase()] = (cnt[l.base.toLowerCase()]||0)+1; }
+  DUP = new Set(Object.keys(cnt).filter(k => cnt[k] > 1));
+}
+rebuildLegends();
+function allLegends(){ return [...BUILTIN, ...D.customLegends]; }
+function visibleLegends(){ return allLegends().filter(l => !D.hiddenLegends.includes(l.id)); }
+
+/* ---------- Pomocnicze ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+const fmtDate = s => { if(!s) return ''; const [y,m,d] = s.split('-'); return `${d}.${m}.${y}`; };
+const sortColors = a => CO.filter(c => a.includes(c));
+const dot = c => `<span class="dot c${c}" title="${COLORS[c]}">${c}</span>`;
+const deckById = id => D.decks.find(d => d.id === id);
+const tourById = id => D.tournaments.find(t => t.id === id);
+function legName(l){ return DUP.has(l.base.toLowerCase()) ? `${esc(l.base)} <small>(${esc(l.sub)})</small>` : esc(l.base); }
+function legPill(id){ const l = LEG.get(id); if(!l) return `<span class="lp unk">?</span>`; return `<span class="lp">${dot(l.c)}${legName(l)}</span>`; }
+function legColors(ids){ return sortColors([...new Set(ids.map(id => LEG.get(id)?.c).filter(Boolean))]); }
+function sortLegIds(ids){ return [...ids].sort((a,b)=>{ const A=LEG.get(a),B=LEG.get(b); if(!A||!B) return 0; return CO.indexOf(A.c)-CO.indexOf(B.c) || A.base.localeCompare(B.base); }); }
+function archHTML(legs, colors){
+  if(legs && legs.length){
+    const missing = 3 - legs.length;
+    return `<span class="arch">${sortLegIds(legs).map(legPill).join('')}${missing>0?`<span class="small">+${missing} ?</span>`:''}</span>`;
+  }
+  if(colors && colors.length) return `<span class="arch">${sortColors(colors).map(dot).join('')}<span class="small">kolory</span></span>`;
+  return `<span class="unk">Nieznany archetyp</span>`;
+}
+function deckLabel(d){ return d ? esc(d.name) : '<span class="unk">usunięta talia</span>'; }
+function tally(ms){
+  let w=0,l=0,d=0,b=0,gw=0,gl=0;
+  for(const m of ms){ const r = RESULTS[m.result]; if(!r) continue;
+    if(r.o==='W') w++; else if(r.o==='L') l++; else if(r.o==='D') d++; else b++;
+    gw += r.gw; gl += r.gl; }
+  const n = w+l+d;
+  return { w,l,d,b,n,gw,gl, pct: n ? w/n : null };
+}
+const pctTxt = p => p==null ? '–' : Math.round(p*100)+'%';
+const pctCls = p => p==null ? '' : p>=0.55 ? 'pg' : p<0.45 ? 'pb' : 'pm';
+const rec = t => `${t.w}-${t.l}-${t.d}`;
+function sortedMatches(ms){ return [...ms].sort((a,b)=> b.date.localeCompare(a.date) || (b.created||0)-(a.created||0)); }
+
+function toast(msg){
+  const t = document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 2200);
+}
+
+/* ---------- Nawigacja ---------- */
+const S = { tab:'matches', detail:null, sf:{deck:'all', tour:'all', group:'trio'}, showArchived:false };
+const TITLES = { matches:'Mecze', stats:'Statystyki', decks:'Talie', tours:'Turnieje', more:'Więcej' };
+function render(){
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
+  $('#back').classList.toggle('hidden', !S.detail);
+  $('#hdrx').innerHTML = '';
+  let html = '';
+  if(S.detail && S.detail.type === 'tour'){ html = viewTour(S.detail.id); }
+  else if(S.tab==='matches') html = viewMatches();
+  else if(S.tab==='stats') html = viewStats();
+  else if(S.tab==='decks') html = viewDecks();
+  else if(S.tab==='tours') html = viewTours();
+  else html = viewMore();
+  if(!S.detail) $('#title').textContent = TITLES[S.tab];
+  $('#view').innerHTML = html;
+}
+
+/* ---------- Widok: Mecze ---------- */
+function matchRow(m, idx){
+  const r = RESULTS[m.result] || {o:'D'};
+  const d = deckById(m.deckId), t = m.tournamentId ? tourById(m.tournamentId) : null;
+  const meta = [];
+  if(idx!=null) meta.push(`Mecz ${idx}`);
+  if(idx==null || !t || t.deckId!==m.deckId) meta.push(deckLabel(d));
+  if(idx==null) meta.push(t ? esc(t.name) : 'towarzyski');
+  if(m.first==='me') meta.push('start: ja'); else if(m.first==='opp') meta.push('start: rywal');
+  if(m.note) meta.push('✎');
+  const opp = m.result==='BYE' ? '<span class="unk">Wolny los (BYE)</span>' : archHTML(m.opp.legends, m.opp.colors);
+  return `<button class="row" data-a="editMatch" data-id="${m.id}"><span class="res r${r.o}">${esc(m.result)}</span><span class="mid">${opp}<span class="meta">${meta.join(' · ')}</span></span></button>`;
+}
+function backupBanner(){
+  if(!D.matches.length) return '';
+  const lb = D.settings.lastBackup; const days = lb ? Math.floor((Date.now()-lb)/864e5) : null;
+  if(days!==null && days < 30) return '';
+  return `<div class="banner"><span>${days===null?'Nie masz jeszcze kopii zapasowej.':`Ostatnia kopia ${days} dni temu.`}</span><button data-a="exportJson">Eksportuj</button></div>`;
+}
+function viewMatches(){
+  const t = tally(D.matches.filter(m=>m.result!=='BYE'));
+  let h = backupBanner();
+  h += `<div class="card"><div class="kpis">
+    <div class="kpi"><b>${t.n}</b><span>meczy Bo3</span></div>
+    <div class="kpi"><b class="${pctCls(t.pct)}">${pctTxt(t.pct)}</b><span>win%</span></div>
+    <div class="kpi"><b>${rec(t)}</b><span>W-L-D</span></div></div></div>`;
+  h += `<button class="btn" data-a="newMatch">+ Nowy mecz</button>`;
+  if(!D.matches.length){
+    h += `<div class="empty">${D.decks.length ? 'Brak meczy. Dodaj pierwszy wynik.' : 'Zacznij od dodania swojej talii w zakładce <b>Talie</b>, a potem wpisuj mecze.'}</div>`;
+    return h;
+  }
+  let last = ''; h += '<div class="list" style="margin-top:6px">';
+  for(const m of sortedMatches(D.matches)){
+    if(m.date !== last){ h += `<div class="datehdr">${fmtDate(m.date)}</div>`; last = m.date; }
+    h += matchRow(m);
+  }
+  return h + '</div>';
+}
+
+/* ---------- Widok: Statystyki ---------- */
+function filterMatches(f){
+  return D.matches.filter(m =>
+    (f.deck==='all' || m.deckId===f.deck) &&
+    (f.tour==='all' || (f.tour==='none' ? !m.tournamentId : f.tour==='anyt' ? !!m.tournamentId : m.tournamentId===f.tour)));
+}
+function groupMatchups(ms, mode){
+  const g = new Map();
+  for(const m of ms){
+    if(m.result==='BYE') continue;
+    let keys;
+    if(mode==='trio') keys = [m.opp.legends.length===3 ? [...m.opp.legends].sort().join('|') : '?'];
+    else if(mode==='colors') keys = [m.opp.colors.length ? sortColors(m.opp.colors).join('') : '?'];
+    else keys = m.opp.legends.length ? m.opp.legends : ['?'];
+    for(const k of keys){ if(!g.has(k)) g.set(k, []); g.get(k).push(m); }
+  }
+  return [...g].map(([k,arr]) => ({k, t:tally(arr)}))
+    .sort((a,b)=> (a.k==='?')-(b.k==='?') || b.t.n-a.t.n || (b.t.pct??0)-(a.t.pct??0));
+}
+function groupLabel(k, mode){
+  if(k==='?') return `<span class="unk">${mode==='trio'?'Niepełne / nieznane Legendy':mode==='colors'?'Nieznane kolory':'Bez Legend'}</span>`;
+  if(mode==='trio') return `<span class="arch">${sortLegIds(k.split('|')).map(legPill).join('')}</span>`;
+  if(mode==='colors') return `<span class="arch">${k.split('').map(dot).join('')}</span>`;
+  return legPill(k);
+}
+function statsBlock(ms, group, groupAction){
+  const real = ms.filter(m=>m.result!=='BYE');
+  const t = tally(real);
+  const tf = tally(real.filter(m=>m.first==='me')), ts = tally(real.filter(m=>m.first==='opp'));
+  const byes = ms.length - real.length;
+  let h = `<div class="card"><div class="kpis">
+    <div class="kpi"><b>${t.n}</b><span>meczy Bo3</span></div>
+    <div class="kpi"><b class="${pctCls(t.pct)}">${pctTxt(t.pct)}</b><span>win%</span></div>
+    <div class="kpi"><b>${rec(t)}</b><span>W-L-D</span></div>
+    <div class="kpi"><b>${t.gw}-${t.gl}</b><span>gry W-L</span></div>
+    <div class="kpi"><b class="${pctCls(tf.pct)}">${pctTxt(tf.pct)}</b><span>gdy zaczynam (${tf.n})</span></div>
+    <div class="kpi"><b class="${pctCls(ts.pct)}">${pctTxt(ts.pct)}</b><span>gdy rywal zaczyna (${ts.n})</span></div>
+  </div>${byes?`<div class="small" style="margin-top:8px">+ ${byes} × BYE (nie wliczane do win%)</div>`:''}</div>`;
+  h += `<div class="sec">Win% na archetypy przeciwników</div>`;
+  h += `<div class="seg">
+    <button class="${group==='trio'?'on':''}" data-a="${groupAction}" data-g="trio">3 Legendy</button>
+    <button class="${group==='colors'?'on':''}" data-a="${groupAction}" data-g="colors">Kolory</button>
+    <button class="${group==='legend'?'on':''}" data-a="${groupAction}" data-g="legend">Pojedyncza Legenda</button></div>`;
+  const rows = groupMatchups(real, group);
+  if(!rows.length) return h + `<div class="empty">Brak meczy dla tych filtrów.</div>`;
+  h += `<div class="card" style="padding-top:2px;padding-bottom:2px">`;
+  for(const r of rows){
+    h += `<div class="mu"><div>${groupLabel(r.k, group)}<div class="bar"><i style="width:${Math.round((r.t.pct||0)*100)}%"></i></div></div>
+      <div class="nums"><span class="pct ${pctCls(r.t.pct)}">${pctTxt(r.t.pct)}</span>${rec(r.t)} · ${r.t.n} m.</div></div>`;
+  }
+  h += `</div>`;
+  if(group==='legend') h += `<div class="small">W tym widoku jeden mecz liczy się dla każdej zobaczonej Legendy przeciwnika.</div>`;
+  return h;
+}
+function viewStats(){
+  const f = S.sf;
+  if(f.deck!=='all' && !deckById(f.deck)) f.deck='all';
+  if(!['all','none','anyt'].includes(f.tour) && !tourById(f.tour)) f.tour='all';
+  let h = `<div class="filters">
+    <select data-a="sfDeck" aria-label="Talia"><option value="all">Wszystkie talie</option>${D.decks.map(d=>`<option value="${d.id}" ${f.deck===d.id?'selected':''}>${esc(d.name)}${d.archived?' (arch.)':''}</option>`).join('')}</select>
+    <select data-a="sfTour" aria-label="Turniej"><option value="all">Wszystkie mecze</option><option value="anyt" ${f.tour==='anyt'?'selected':''}>Tylko turnieje</option><option value="none" ${f.tour==='none'?'selected':''}>Tylko towarzyskie</option>${sortedTours().map(t=>`<option value="${t.id}" ${f.tour===t.id?'selected':''}>${esc(t.name)} (${fmtDate(t.date)})</option>`).join('')}</select>
+  </div>`;
+  return h + statsBlock(filterMatches(f), f.group, 'sfGroup');
+}
+
+/* ---------- Widok: Talie ---------- */
+function deckCard(d){
+  const t = tally(D.matches.filter(m=>m.deckId===d.id && m.result!=='BYE'));
+  return `<div class="card">
+    <div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0"><b style="font-size:17px">${esc(d.name)}</b>
+    <div style="margin-top:6px">${archHTML(d.legends, d.colors)}</div></div>
+    <div style="text-align:right"><span class="pct ${pctCls(t.pct)}" style="font-size:20px">${pctTxt(t.pct)}</span><div class="small">${rec(t)} · ${t.n} m.</div></div></div>
+    <div class="btnrow" style="margin-top:10px"><button class="btn sec2" data-a="deckStats" data-id="${d.id}">Statystyki</button><button class="btn sec2" data-a="editDeck" data-id="${d.id}">Edytuj</button></div></div>`;
+}
+function viewDecks(){
+  let h = `<button class="btn" data-a="newDeck" style="margin-bottom:12px">+ Nowa talia</button>`;
+  const act = D.decks.filter(d=>!d.archived), arc = D.decks.filter(d=>d.archived);
+  if(!D.decks.length) return h + `<div class="empty">Nie masz jeszcze talii. Talia to Twoje 3 Legendy i kolory.</div>`;
+  h += act.map(deckCard).join('');
+  if(arc.length) h += `<details ${S.showArchived?'open':''}><summary data-a="toggleArch">Zarchiwizowane (${arc.length})</summary>${arc.map(deckCard).join('')}</details>`;
+  return h;
+}
+
+/* ---------- Widok: Turnieje ---------- */
+function sortedTours(){ return [...D.tournaments].sort((a,b)=> b.date.localeCompare(a.date) || (b.created||0)-(a.created||0)); }
+function tourRecordTxt(ms){ const t = tally(ms); return `${rec(t)}${t.b?` (+${t.b} BYE)`:''}`; }
+function viewTours(){
+  let h = `<button class="btn" data-a="newTour" style="margin-bottom:12px">+ Nowy turniej</button>`;
+  if(!D.tournaments.length) return h + `<div class="empty">Brak turniejów. Mecze bez turnieju zapisują się jako towarzyskie.</div>`;
+  h += '<div class="list">';
+  for(const t of sortedTours()){
+    const ms = D.matches.filter(m=>m.tournamentId===t.id), tt = tally(ms);
+    const d = t.deckId ? deckById(t.deckId) : null;
+    h += `<button class="row" data-a="openTour" data-id="${t.id}"><span class="mid"><b>${esc(t.name)}</b><span class="meta">${fmtDate(t.date)}${d?' · '+esc(d.name):''}</span></span>
+      <span style="text-align:right"><span class="pct ${pctCls(tt.pct)}">${pctTxt(tt.pct)}</span><span class="meta">${tourRecordTxt(ms)}</span></span></button>`;
+  }
+  return h + '</div>';
+}
+function viewTour(id){
+  const t = tourById(id);
+  if(!t){ S.detail=null; return viewTours(); }
+  $('#title').textContent = t.name;
+  $('#hdrx').innerHTML = `<button class="iconbtn" data-a="editTour" data-id="${t.id}" aria-label="Edytuj turniej">✎</button>`;
+  const ms = D.matches.filter(m=>m.tournamentId===t.id).sort((a,b)=> a.date.localeCompare(b.date) || (a.created||0)-(b.created||0));
+  const tt = tally(ms); const d = t.deckId ? deckById(t.deckId) : null;
+  let h = `<div class="card"><div class="small">${fmtDate(t.date)}${d?' · talia: '+esc(d.name):''}</div>
+    <div class="kpis" style="margin-top:8px"><div class="kpi"><b>${tt.n}</b><span>meczy Bo3</span></div>
+    <div class="kpi"><b class="${pctCls(tt.pct)}">${pctTxt(tt.pct)}</b><span>win%</span></div>
+    <div class="kpi"><b>${rec(tt)}</b><span>W-L-D${tt.b?` +${tt.b} BYE`:''}</span></div></div>
+    ${t.notes?`<div class="small" style="margin-top:8px;white-space:pre-wrap">${esc(t.notes)}</div>`:''}</div>`;
+  h += `<button class="btn" data-a="newMatchTour" data-id="${t.id}">+ Dodaj mecz w tym turnieju</button>`;
+  h += `<div class="list" style="margin-top:12px">${ms.length ? ms.map((m,i)=>matchRow(m,i+1)).join('') : '<div class="empty">Brak meczy w tym turnieju.</div>'}</div>`;
+  return h;
+}
+
+/* ---------- Widok: Więcej ---------- */
+function viewMore(){
+  const lb = D.settings.lastBackup;
+  let h = `<div class="sec">Kopia zapasowa / przeniesienie</div><div class="card">
+    <div class="small" style="margin-bottom:10px">Dane są zapisane tylko w tym telefonie. Ostatnia kopia: <b>${lb ? new Date(lb).toLocaleString('pl-PL') : 'nigdy'}</b>.<br>Meczy: ${D.matches.length}, talii: ${D.decks.length}, turniejów: ${D.tournaments.length}.</div>
+    <button class="btn" data-a="exportJson">Eksportuj kopię (JSON)</button>
+    <button class="btn sec2" data-a="importJson">Importuj kopię z pliku…</button>
+    <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+  </div>`;
+  h += `<div class="sec">Legendy</div><div class="card">
+    <div class="small" style="margin-bottom:6px">Źródło: ${esc(LEGENDS_SOURCE)}. Ukryte Legendy nie pokazują się przy wyborze. Nowe Legendy możesz dopisać ręcznie.</div>
+    <button class="btn sec2" data-a="newLegend">+ Dodaj Legendę</button>`;
+  for(const c of CO){
+    h += `<div class="sec" style="margin-top:14px">${dot(c)} ${COLORS[c]}</div>`;
+    for(const l of allLegends().filter(l=>l.c===c)){
+      const hid = D.hiddenLegends.includes(l.id), custom = l.id.startsWith('custom-');
+      h += `<div class="lrow"><span class="lp">${dot(l.c)}<span>${esc(l.base)} <small>${esc(l.sub||'')}${l.nl?' · promo, niedozwolona':''}${custom?' · własna':''}</small></span></span>
+        ${custom?`<button class="tg" data-a="delLegend" data-id="${l.id}">Usuń</button>`:''}
+        <button class="tg ${hid?'off':''}" data-a="toggleLegend" data-id="${l.id}">${hid?'Ukryta':'Widoczna'}</button></div>`;
+    }
+  }
+  h += `</div>`;
+  h += `<div class="sec">Dane</div><div class="card"><button class="btn danger" data-a="wipe">Usuń wszystkie dane</button>
+    <div class="small" style="margin-top:10px">CP TCG Tracker v${APP_VERSION}. Narzędzie fanowskie, niezwiązane z WeirdCo ani CD PROJEKT RED.</div></div>`;
+  return h;
+}
+
+/* ---------- Formularze (arkusz) ---------- */
+let F = null;
+function openSheet(state){ F = state; renderSheet(); $('#sheet').classList.remove('hidden'); $('#sheet').scrollTop = 0; document.body.style.overflow='hidden'; }
+function closeSheet(){ F = null; $('#sheet').classList.add('hidden'); $('#sheet').innerHTML=''; document.body.style.overflow=''; render(); }
+function renderSheet(){
+  const keepScroll = $('#sheet').scrollTop;
+  let body = '', title = '', foot = '';
+  if(F.kind==='match'){ title = F.id ? 'Edytuj mecz' : 'Nowy mecz'; body = formMatch(); }
+  else if(F.kind==='deck'){ title = F.id ? 'Edytuj talię' : 'Nowa talia'; body = formDeck(); }
+  else if(F.kind==='tour'){ title = F.id ? 'Edytuj turniej' : 'Nowy turniej'; body = formTour(); }
+  else if(F.kind==='legend'){ title = 'Nowa Legenda'; body = formLegend(); }
+  foot = `<button class="btn sec2" data-a="cancel" style="flex:1">Anuluj</button><button class="btn" data-a="save" style="flex:2">Zapisz</button>`;
+  $('#sheet').innerHTML = `<header><button class="iconbtn" data-a="cancel" aria-label="Zamknij">✕</button><h1>${title}</h1></header><div class="sbody">${body}</div><div class="sfoot">${foot}</div>`;
+  $('#sheet').scrollTop = keepScroll;
+}
+
+function legendPicker(){
+  const sel = F.legends;
+  const selBases = sel.map(id => LEG.get(id)?.base.toLowerCase());
+  let h = '<div class="picked">';
+  for(const id of sortLegIds(sel)) h += `<div class="pick">${legPill(id)}<button data-a="unpick" data-id="${id}" aria-label="Usuń">✕</button></div>`;
+  for(let i=sel.length;i<3;i++) h += `<div class="slot">Legenda ${i+1} – ${F.kind==='match'?'nieznana / nie zagrana':'wybierz poniżej'}</div>`;
+  h += '</div>';
+  h += `<div class="seg">${['all',...CO].map(c=>`<button class="${F.ptab===c?'on':''}" data-a="ptab" data-c="${c}">${c==='all'?'Wszystkie':dot(c)}</button>`).join('')}</div>`;
+  const list = visibleLegends().filter(l => F.ptab==='all' || l.c===F.ptab).concat(sel.filter(id=>D.hiddenLegends.includes(id) && (F.ptab==='all'||LEG.get(id)?.c===F.ptab)).map(id=>LEG.get(id)).filter(Boolean));
+  h += '<div class="lgrid">';
+  for(const l of list){
+    const on = sel.includes(l.id);
+    const dis = !on && (sel.length>=3 || selBases.includes(l.base.toLowerCase()));
+    h += `<button class="${on?'on':''}" data-a="pick" data-id="${l.id}" ${dis?'disabled':''}>${dot(l.c)}<span>${esc(l.base)}<small>${esc(l.sub||'')}</small></span></button>`;
+  }
+  h += '</div>';
+  const lc = legColors(sel);
+  h += `<label class="f">Kolory ${F.kind==='match'?'przeciwnika':'talii'} <span style="font-weight:400">(z Legend automatycznie; dotknij, by dodać ręcznie)</span></label><div class="chips">`;
+  for(const c of CO){
+    const lock = lc.includes(c), on = F.manualColors.includes(c);
+    h += `<button class="cchip c${c} ${lock?'lock':on?'on':''}" data-a="color" data-c="${c}" aria-pressed="${lock||on}" title="${COLORS[c]}">${c}</button>`;
+  }
+  return h + '</div>';
+}
+function finalColors(){ return sortColors([...new Set([...legColors(F.legends), ...F.manualColors])]); }
+
+function recentOppArchetypes(){
+  const seen = new Set(), out = [];
+  for(const m of sortedMatches(D.matches)){
+    if(m.result==='BYE' || (!m.opp.legends.length && !m.opp.colors.length)) continue;
+    if(F.id && m.id===F.id) continue;
+    const k = m.opp.legends.length ? 'L'+[...m.opp.legends].sort().join('|') : 'C'+sortColors(m.opp.colors).join('');
+    if(seen.has(k)) continue; seen.add(k); out.push(m);
+    if(out.length>=6) break;
+  }
+  return out;
+}
+function formMatch(){
+  const decks = D.decks.filter(d=>!d.archived || d.id===F.deckId);
+  if(!D.decks.length) return `<div class="empty">Najpierw dodaj swoją talię.</div><button class="btn" data-a="sheetNewDeck">+ Nowa talia</button>`;
+  let h = `<label class="f">Moja talia</label><select data-f="deckId">${decks.map(d=>`<option value="${d.id}" ${F.deckId===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select>`;
+  h += `<label class="f">Turniej</label><select data-f="tournamentId" data-a2="tourChange"><option value="">— towarzyski (bez turnieju) —</option>${sortedTours().map(t=>`<option value="${t.id}" ${F.tournamentId===t.id?'selected':''}>${esc(t.name)} (${fmtDate(t.date)})</option>`).join('')}</select>`;
+  h += `<label class="f">Wynik meczu Bo3 (moje gry – gry rywala)</label><div class="resgrid">`;
+  for(const r of RES_ORDER){ const o = RESULTS[r].o; h += `<button class="r${o} ${F.result===r?'on':''}" data-a="result" data-r="${r}">${r}</button>`; }
+  h += `</div>`;
+  if(F.result!=='BYE'){
+    h += `<label class="f">Kto zaczynał grę 1?</label><div class="seg">
+      <button class="${F.first==='me'?'on':''}" data-a="first" data-v="me">Ja</button>
+      <button class="${F.first==='opp'?'on':''}" data-a="first" data-v="opp">Przeciwnik</button>
+      <button class="${!F.first?'on':''}" data-a="first" data-v="">Nie wiem</button></div>`;
+    const recents = recentOppArchetypes();
+    h += `<label class="f">Archetyp przeciwnika – Legendy</label>`;
+    if(recents.length) h += `<div class="small" style="margin:0 2px 6px">Ostatnio spotkane (dotknij, by wstawić):</div><div class="chips" style="margin-bottom:10px">${recents.map(m=>`<button class="chip" data-a="useRecent" data-id="${m.id}">${archHTML(m.opp.legends, m.opp.colors)}</button>`).join('')}</div>`;
+    h += legendPicker();
+  }
+  h += `<label class="f">Data</label><input type="date" data-f="date" value="${esc(F.date)}">`;
+  h += `<label class="f">Notatka</label><textarea data-f="note" placeholder="np. co zadecydowało o wyniku">${esc(F.note)}</textarea>`;
+  if(F.id) h += `<button class="btn danger" data-a="delMatch" style="margin-top:20px">Usuń mecz</button>`;
+  return h;
+}
+function formDeck(){
+  let h = `<label class="f">Legendy talii (3, różne nazwy)</label>` + legendPicker();
+  h += `<label class="f">Nazwa talii</label><input type="text" data-f="name" value="${esc(F.name)}" placeholder="puste = nazwy Legend">`;
+  if(F.id){
+    h += `<label class="f">Status</label><div class="seg"><button class="${!F.archived?'on':''}" data-a="arch" data-v="0">Aktywna</button><button class="${F.archived?'on':''}" data-a="arch" data-v="1">Zarchiwizowana</button></div>`;
+    h += `<button class="btn danger" data-a="delDeck" style="margin-top:20px">Usuń talię</button>`;
+  }
+  return h;
+}
+function formTour(){
+  let h = `<label class="f">Nazwa turnieju</label><input type="text" data-f="name" value="${esc(F.name)}" placeholder="np. Night City Brawl – sklep X">`;
+  h += `<label class="f">Data</label><input type="date" data-f="date" value="${esc(F.date)}">`;
+  h += `<label class="f">Talia, którą grasz (domyślna dla meczy)</label><select data-f="deckId"><option value="">— wybiorę przy meczu —</option>${D.decks.filter(d=>!d.archived||d.id===F.deckId).map(d=>`<option value="${d.id}" ${F.deckId===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select>`;
+  h += `<label class="f">Notatka</label><textarea data-f="notes">${esc(F.notes)}</textarea>`;
+  if(F.id) h += `<button class="btn danger" data-a="delTour" style="margin-top:20px">Usuń turniej</button>`;
+  return h;
+}
+function formLegend(){
+  let h = `<div class="small" style="margin-top:10px">Dodaj Legendę, której nie ma jeszcze na liście (np. z nowego dodatku).</div>`;
+  h += `<label class="f">Imię / nazwa (np. Panam Palmer)</label><input type="text" data-f="base" value="${esc(F.base)}">`;
+  h += `<label class="f">Podtytuł karty (opcjonalnie)</label><input type="text" data-f="sub" value="${esc(F.sub)}">`;
+  h += `<label class="f">Kolor</label><div class="chips">${CO.map(c=>`<button class="cchip c${c} ${F.c===c?'on':''}" data-a="lcolor" data-c="${c}">${c}</button>`).join('')}</div>`;
+  return h;
+}
+
+/* ---------- Akcje ---------- */
+function newMatchState(preset={}){
+  const t = preset.tournamentId ? tourById(preset.tournamentId) : null;
+  let tid = preset.tournamentId || null;
+  if(!tid && D.settings.lastTournamentId){ const lt = tourById(D.settings.lastTournamentId); if(lt && lt.date===today()) tid = lt.id; }
+  const tt = tid ? tourById(tid) : null;
+  let deckId = (t && t.deckId) || (tt && tt.deckId) || D.settings.lastDeckId;
+  const active = D.decks.filter(d=>!d.archived);
+  if(!deckById(deckId) || deckById(deckId).archived) deckId = active[0]?.id || D.decks[0]?.id || null;
+  return { kind:'match', id:null, deckId, tournamentId:tid, result:null, first:'', legends:[], manualColors:[], ptab:'all', date: tt ? tt.date : today(), note:'' };
+}
+const A = {
+  tab(el){ S.tab = el.dataset.t; S.detail = null; render(); window.scrollTo(0,0); },
+  back(){ S.detail = null; render(); },
+  newMatch(){ openSheet(newMatchState()); },
+  newMatchTour(el){ openSheet(newMatchState({tournamentId: el.dataset.id})); },
+  editMatch(el){
+    const m = D.matches.find(x=>x.id===el.dataset.id); if(!m) return;
+    const lc = legColors(m.opp.legends);
+    openSheet({ kind:'match', id:m.id, deckId:m.deckId, tournamentId:m.tournamentId, result:m.result, first:m.first||'', legends:[...m.opp.legends],
+      manualColors: m.opp.colors.filter(c=>!lc.includes(c)), ptab:'all', date:m.date, note:m.note||'', created:m.created });
+  },
+  newDeck(){ openSheet({ kind:'deck', id:null, name:'', legends:[], manualColors:[], ptab:'all', archived:false }); },
+  sheetNewDeck(){ F = { kind:'deck', id:null, name:'', legends:[], manualColors:[], ptab:'all', archived:false, thenMatch:true }; renderSheet(); },
+  editDeck(el){ const d = deckById(el.dataset.id); if(!d) return; const lc = legColors(d.legends);
+    openSheet({ kind:'deck', id:d.id, name:d.name, legends:[...d.legends], manualColors:d.colors.filter(c=>!lc.includes(c)), ptab:'all', archived:!!d.archived }); },
+  deckStats(el){ S.sf.deck = el.dataset.id; S.sf.tour='all'; S.tab='stats'; S.detail=null; render(); window.scrollTo(0,0); },
+  toggleArch(){ S.showArchived = !S.showArchived; },
+  newTour(){ openSheet({ kind:'tour', id:null, name:'', date:today(), deckId: D.settings.lastDeckId && deckById(D.settings.lastDeckId) ? D.settings.lastDeckId : '', notes:'' }); },
+  editTour(el){ const t = tourById(el.dataset.id); if(!t) return; openSheet({ kind:'tour', id:t.id, name:t.name, date:t.date, deckId:t.deckId||'', notes:t.notes||'' }); },
+  openTour(el){ S.detail = {type:'tour', id:el.dataset.id}; render(); window.scrollTo(0,0); },
+  newLegend(){ openSheet({ kind:'legend', base:'', sub:'', c:null }); },
+  cancel(){ closeSheet(); },
+  // formularz
+  result(el){ F.result = el.dataset.r; renderSheet(); },
+  first(el){ F.first = el.dataset.v; renderSheet(); },
+  ptab(el){ F.ptab = el.dataset.c; renderSheet(); },
+  pick(el){
+    const id = el.dataset.id; const l = LEG.get(id);
+    if(F.legends.includes(id)) { F.legends = F.legends.filter(x=>x!==id); }
+    else {
+      if(F.legends.length>=3) return toast('Talia ma dokładnie 3 Legendy');
+      if(F.legends.some(x=>LEG.get(x)?.base.toLowerCase()===l.base.toLowerCase())) return toast('Legendy w talii muszą mieć różne nazwy');
+      F.legends.push(id);
+    }
+    renderSheet();
+  },
+  unpick(el){ F.legends = F.legends.filter(x=>x!==el.dataset.id); renderSheet(); },
+  color(el){ const c = el.dataset.c; if(legColors(F.legends).includes(c)) return toast('Ten kolor wynika z wybranej Legendy');
+    F.manualColors = F.manualColors.includes(c) ? F.manualColors.filter(x=>x!==c) : [...F.manualColors, c]; renderSheet(); },
+  useRecent(el){ const m = D.matches.find(x=>x.id===el.dataset.id); if(!m) return; const lc = legColors(m.opp.legends);
+    F.legends = [...m.opp.legends]; F.manualColors = m.opp.colors.filter(c=>!lc.includes(c)); renderSheet(); },
+  arch(el){ F.archived = el.dataset.v==='1'; renderSheet(); },
+  lcolor(el){ F.c = el.dataset.c; renderSheet(); },
+  save(){ (SAVE[F.kind])(); },
+  delMatch(){ if(!confirm('Usunąć ten mecz?')) return; D.matches = D.matches.filter(m=>m.id!==F.id); save(); closeSheet(); toast('Mecz usunięty'); },
+  delDeck(){
+    const n = D.matches.filter(m=>m.deckId===F.id).length;
+    if(n){ alert(`Ta talia ma ${n} meczy. Zamiast usuwać, zarchiwizuj ją – statystyki zostaną zachowane.`); return; }
+    if(!confirm('Usunąć talię?')) return;
+    D.decks = D.decks.filter(d=>d.id!==F.id); D.tournaments.forEach(t=>{ if(t.deckId===F.id) t.deckId=null; }); save(); closeSheet(); },
+  delTour(){
+    if(!confirm('Usunąć turniej? Jego mecze zostaną zachowane jako towarzyskie.')) return;
+    D.matches.forEach(m=>{ if(m.tournamentId===F.id) m.tournamentId=null; });
+    D.tournaments = D.tournaments.filter(t=>t.id!==F.id); S.detail=null; save(); closeSheet(); },
+  // ustawienia
+  toggleLegend(el){ const id = el.dataset.id; D.hiddenLegends = D.hiddenLegends.includes(id) ? D.hiddenLegends.filter(x=>x!==id) : [...D.hiddenLegends, id]; save(); render(); },
+  delLegend(el){ const id = el.dataset.id;
+    const used = D.matches.some(m=>m.opp.legends.includes(id)) || D.decks.some(d=>d.legends.includes(id));
+    if(used){ alert('Ta Legenda jest użyta w meczach lub taliach. Możesz ją tylko ukryć.'); return; }
+    if(!confirm('Usunąć tę Legendę?')) return;
+    D.customLegends = D.customLegends.filter(l=>l.id!==id); save(); render(); },
+  exportJson, importJson(){ $('#importFile').click(); },
+  wipe(){ if(!confirm('Na pewno usunąć WSZYSTKIE dane? Tego nie da się cofnąć.')) return; if(!confirm('Ostatnie potwierdzenie: usunąć wszystko?')) return;
+    D = emptyData(); save(); render(); toast('Dane usunięte'); },
+  sfGroup(el){ S.sf.group = el.dataset.g; render(); },
+};
+const SAVE = {
+  match(){
+    if(!F.deckId) return toast('Wybierz talię');
+    if(!F.result) return toast('Wybierz wynik meczu');
+    if(!F.date) return toast('Podaj datę');
+    const bye = F.result==='BYE';
+    const m = { id: F.id || uid(), date:F.date, deckId:F.deckId, tournamentId:F.tournamentId || null, result:F.result,
+      first: bye ? '' : F.first, opp: bye ? {legends:[],colors:[]} : {legends:[...F.legends], colors:finalColors()},
+      note:F.note.trim(), created: F.created || Date.now() };
+    const i = D.matches.findIndex(x=>x.id===m.id);
+    if(i>=0) D.matches[i] = m; else D.matches.push(m);
+    D.settings.lastDeckId = m.deckId; D.settings.lastTournamentId = m.tournamentId;
+    save(); closeSheet(); toast(i>=0 ? 'Zapisano zmiany' : 'Mecz zapisany');
+  },
+  deck(){
+    if(!F.legends.length && !F.manualColors.length) return toast('Wybierz Legendy lub kolory talii');
+    const name = F.name.trim() || sortLegIds(F.legends).map(id=>LEG.get(id)?.base).join(' / ') || finalColors().join('');
+    const d = { id:F.id || uid(), name, legends:[...F.legends], colors:finalColors(), archived:!!F.archived, created: (F.id && deckById(F.id)?.created) || Date.now() };
+    const i = D.decks.findIndex(x=>x.id===d.id);
+    if(i>=0) D.decks[i] = d; else D.decks.push(d);
+    save();
+    if(F.thenMatch){ const st = newMatchState(); st.deckId = d.id; F = st; renderSheet(); toast('Talia dodana'); return; }
+    closeSheet(); toast('Talia zapisana');
+  },
+  tour(){
+    if(!F.name.trim()) return toast('Podaj nazwę turnieju');
+    if(!F.date) return toast('Podaj datę');
+    const t = { id:F.id || uid(), name:F.name.trim(), date:F.date, deckId:F.deckId || null, notes:F.notes.trim(), created:(F.id && tourById(F.id)?.created) || Date.now() };
+    const i = D.tournaments.findIndex(x=>x.id===t.id);
+    if(i>=0) D.tournaments[i] = t; else D.tournaments.push(t);
+    save(); const isNew = i<0; closeSheet();
+    if(isNew){ S.tab='tours'; S.detail = {type:'tour', id:t.id}; render(); }
+    toast('Turniej zapisany');
+  },
+  legend(){
+    if(!F.base.trim()) return toast('Podaj nazwę Legendy');
+    if(!F.c) return toast('Wybierz kolor');
+    D.customLegends.push({ id:'custom-'+uid(), base:F.base.trim(), sub:F.sub.trim(), c:F.c });
+    save(); closeSheet(); toast('Legenda dodana');
+  }
+};
+
+/* ---------- Eksport / import ---------- */
+async function exportJson(){
+  const payload = JSON.stringify({ app:'cptcg-tracker', exported:new Date().toISOString(), data:D }, null, 1);
+  const name = `cptcg-kopia-${today()}.json`;
+  const file = new File([payload], name, {type:'application/json'});
+  let done = false;
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title:name}); done = true; }
+    catch(e){ if(e.name==='AbortError') return; }
+  }
+  if(!done){
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  D.settings.lastBackup = Date.now(); save(); render(); toast('Kopia wyeksportowana');
+}
+function handleImport(file){
+  const rd = new FileReader();
+  rd.onload = () => {
+    try{
+      const j = JSON.parse(rd.result);
+      const data = j && j.app==='cptcg-tracker' ? j.data : j;
+      if(!data || !Array.isArray(data.matches) || !Array.isArray(data.decks)) throw new Error('format');
+      if(!confirm(`Zaimportować kopię? (${data.matches.length} meczy, ${data.decks.length} talii, ${(data.tournaments||[]).length} turniejów)\nObecne dane w aplikacji zostaną ZASTĄPIONE.`)) return;
+      D = normalize(data); save(); render(); toast('Import zakończony');
+    }catch(e){ alert('To nie jest poprawny plik kopii tej aplikacji.'); }
+  };
+  rd.readAsText(file);
+}
+
+/* ---------- Zdarzenia ---------- */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]'); if(!el) return;
+  const a = el.dataset.a; if(el.tagName==='SELECT') return;
+  if(A[a]){ if(el.tagName==='SUMMARY') { A[a](el,e); return; } e.preventDefault(); A[a](el, e); }
+});
+document.addEventListener('input', e => {
+  const el = e.target;
+  if(F && el.dataset.f){ F[el.dataset.f] = el.value; }
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if(el.id==='importFile' && el.files[0]){ handleImport(el.files[0]); el.value=''; return; }
+  if(F && el.dataset.f){
+    F[el.dataset.f] = el.value;
+    if(el.dataset.f==='tournamentId' && el.value){ const t = tourById(el.value); if(t){ if(t.deckId && deckById(t.deckId)) F.deckId = t.deckId; F.date = t.date; renderSheet(); } }
+    return;
+  }
+  if(el.dataset.a==='sfDeck'){ S.sf.deck = el.value; render(); }
+  if(el.dataset.a==='sfTour'){ S.sf.tour = el.value; render(); }
+});
+window.addEventListener('storage', e => { if(e.key===STORE){ D = load(); rebuildLegends(); if(!F) render(); } });
+
+render();
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
