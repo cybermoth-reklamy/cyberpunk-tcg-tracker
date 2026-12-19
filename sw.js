@@ -1,6 +1,6 @@
 // Service worker: działanie offline i aktualizacje. Przy zmianie plików podbij wersję CACHE.
 // Dane użytkownika NIE są tutaj – leżą w localStorage strony i aktualizacja ich nie dotyka.
-const CACHE = 'cptcg-v1.2.1';
+const CACHE = 'cptcg-v1.3.0';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
 
 self.addEventListener('install', e => {

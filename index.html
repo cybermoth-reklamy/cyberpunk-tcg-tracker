@@ -115,6 +115,15 @@ textarea{min-height:70px;resize:vertical}
 .datehdr{font-size:12.5px;color:var(--mut);margin:12px 2px 2px;font-weight:600}
 details>summary{cursor:pointer;color:var(--mut);font-size:14px;margin:14px 2px 8px}
 .hidden{display:none!important}
+.crow{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.crow:last-child{border-bottom:0}
+.crow .cq{min-width:24px;text-align:center;font-weight:800;font-size:16px}
+.crow .cn{flex:1;min-width:0;font-size:14px;line-height:1.25}
+.crow button{flex:none;width:40px;height:38px;border-radius:9px;border:1px solid var(--line);background:var(--bg3);font-size:20px;font-weight:700;line-height:1}
+.cgrp{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;font-weight:600;margin:12px 0 2px}
+.addc{display:grid;grid-template-columns:1fr 64px;gap:6px;margin-top:12px}
+.addc input{grid-column:1/-1}
+.warn{color:var(--loss);font-size:12px;font-weight:700}
 .dp{color:var(--win);font-weight:600}.dm{color:var(--loss);font-weight:600}
 .vb{display:inline-block;font-size:12px;font-weight:700;border:1px solid var(--line);background:var(--bg3);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
 .delta{font-size:12.5px;font-weight:700}
@@ -140,7 +149,7 @@ details>summary{cursor:pointer;color:var(--mut);font-size:14px;margin:14px 2px 8
 <div id="sheet" class="hidden"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.3.0';
 const STORE = 'cptcg-tracker-v1';
 
 /* ---------- Kolory gry ---------- */
@@ -180,6 +189,10 @@ const BUILTIN = [
 {id:"cb-rogue-amendiares-preem-solo",base:"Rogue Amendiares",sub:"Preem Solo",c:"Y"},
 {id:"cb-viktor-vektor-sit-down-and-relax",base:"Viktor Vektor",sub:"Sit Down and Relax",c:"Y"},
 ];
+
+/* Karty (bez Legend) z oficjalnej bazy cyberpunktcg.com, stan na 19.12.2026 – do podpowiadania nazw i grupowania.
+   Format: [nazwa jak w eksporcie deck buildera, typ U=Unit G=Gear P=Program, kolor] */
+const CARDS = [["(Don't Fear) The Reaper","P","G"],["6th Street Recruits","U","R"],["Adam Smasher: Metal Over Meat","U","Y"],["Adrenaline Converter","G","Y"],["Afterparty at Lizzie's","P","Y"],["All is Lost","P","R"],["Alt Cunningham: Mother of Daemons","U","Y"],["Animals Wrecker","U","R"],["Appetite for Destruction","P","R"],["Arasaka Emergency Radioport","G","R"],["Augmented Negotiators","U","Y"],["Bonnie and Clyde","P","R"],["Bootleg Black Sapphire Show","P","Y"],["Caliber: Totentanz's Top Dog","U","Y"],["Carnage at the Colosseum","P","R"],["Chrome Fang","U","R"],["Chrome Reverie","P","B"],["Corpo Security","U","G"],["Corporate Surveillance","P","G"],["Cyberpsychosis","P","Y"],["Deadman Transmitter","G","R"],["Delamain Cab","U","B"],["Delamain: Rideshare AI","U","B"],["Detonate","P","R"],["Dexter DeShawn: One Last Chance","U","Y"],["Dorio Gunnarsdóttir: Cold Steel","U","G"],["Dying Night: V's Pistol","G","B"],["El Sombrerón: La Venganza Lenta","U","R"],["Emergency Atlus","U","G"],["Evelyn Parker: Scheming Siren","U","B"],["Field Operator","U","G"],["Floor It","P","B"],["Fool on the Hill","P","G"],["Gilded Matón","U","Y"],["Gloria Martinez: On the Clock","U","Y"],["Gorilla Arms","G","Y"],["Goro Takemura: Losing His Way","U","G"],["Gunpoint Diplomacy","P","R"],["Guts: Rebecca's Carnage","G","R"],["Hacked Corpo","U","B"],["Hanako Arasaka: In a Gilded Cage","U","Y"],["Heywood Ripperdoc","U","Y"],["Industrial Assembly","P","R"],["Jacked-In Voodoo Boy","U","B"],["Jackie Welles: Ride or Die Choom","U","Y"],["Japantown Jonin","U","R"],["Johnny Silverhand: Never Stop Fighting","U","R"],["Judy Álvarez: Nothing to Doubt","U","B"],["Kerry Eurodyne: The Last Rockerboy","U","R"],["Kiroshi Optics","G","Y"],["La Llorona: Ghost of the Past","U","R"],["Les Élémens","P","B"],["Live with the Aftermath","P","Y"],["Lizzy Wizzy: Delicate Weapon","U","B"],["Lucyna Kushinada: Arasaka Prodigy","U","B"],["Maelstrom Goons","U","Y"],["Maelstrom Zealots","U","G"],["Maman Brigitte: Spirit of Death","U","B"],["Mandibular Upgrade","G","Y"],["Mantis Blades","G","R"],["MaxTac AV","U","G"],["MaxTac Heavy","U","G"],["MaxTac Squadron","U","G"],["MaxTac Suppression Team","U","Y"],["Memory Relapse","P","G"],["Meredith Stout: Stone Cold Corpo","U","R"],["Minotaur","U","R"],["Misty Olszewski: Mender of Broken Spirits","U","B"],["Modded Kusanagi","U","B"],["Modded Muramasa","U","B"],["Mox Inciters","U","B"],["MT0D12 Flathead","U","B"],["Nadia: Fighting Through Grief","U","G"],["NetWatch Netdriver","G","B"],["Nocturne OP55 N1","P","B"],["Octant","U","R"],["Offduty Malfini","U","Y"],["Over the Edge","P","R"],["Overwatch: Panam's Gift","G","G"],["Pacifica Netrunner","U","G"],["Panam Palmer: Strength Through Family","U","G"],["Peace Offering","P","G"],["Pepe Najarro: Working Doubles","U","G"],["Placide: Voodoo Sentinel","U","B"],["Psycho Squad","U","B"],["Pyramid Song","P","B"],["Rebecca: Guns and Giggles","U","R"],["Reboot Optics","P","B"],["Riding Nomad","U","G"],["Riot Shield","G","G"],["Rita Wheeler: No Stupid Questions","U","B"],["Rockn' Rockerboy","U","Y"],["Rogue Amendiares: Queen of the Afterlife","U","B"],["Royce: Don't Call Me Simon","U","R"],["Ruthless Lowlife","U","R"],["Safety Override","P","Y"],["Sandayu Oda: Hanako's Guardian","U","G"],["Sandevistan","G","G"],["Satori: Sword of Saburo","G","R"],["Saul Bright: Stormrider","U","G"],["Screw: Lovelorn Fool","U","R"],["Secondhand Bombus","U","Y"],["Shattered Memories","P","R"],["Sketchy Ripper","U","Y"],["Swordwise Huscle","U","R"],["Synapse Burnout","P","G"],["T-Bug: Amateur Philosopher","U","Y"],["Take Control","P","G"],["Tetratronic Rippler","G","B"],["The Heist","P","Y"],["The Relic: Experimental Biochip","G","Y"],["Three Mouths, One Desire","P","B"],["Towerfall","P","B"],["Trauma Team Operatives","U","Y"],["Trust No One","P","B"],["Tyger's Whisper","U","G"],["Unlikely Bond","P","B"],["V: Roamer of the Badlands","U","R"],["Valentino Guerrera","U","R"],["Valentino Street Racer","U","G"],["Viktor Vektor: Drop Your Illusions","U","Y"],["Viktor Vektor: You Might Feel a Little Pinch","U","Y"],["We Gotta Live Together","P","G"],["Westbrook Netrunner","U","B"],["Wild in the Streets","P","G"],["Wired Reaver","U","Y"],["Wraith Marauders","U","G"],["Yorinobu Arasaka: Steel Dragon","U","R"],["Zetatech Berserk","G","G"],["Zetatech Faceplate","G","Y"],["Zhuo: Maine's Answer","G","R"]];
 
 /* ---------- Wyniki Bo3 ---------- */
 const RESULTS = {
@@ -580,18 +593,19 @@ function matchLegend(name, allowBaseOnly){
   return byBase.length===1 ? byBase[0] : null;
 }
 function parseDecklist(text){
-  let name = '', sec = null, sawLegends = false;
+  let name = '', sec = null, sawLegends = false, grp = null, skipped = 0;
   const cards = [];
   for(const raw of String(text||'').split(/\r?\n/)){
     const line = raw.trim(); if(!line) continue;
     if(line.startsWith('#') && !line.startsWith('##')){ name = line.slice(1).trim(); continue; }
-    const s = sectionOf(line); if(s){ sec = s; if(s==='legends') sawLegends = true; continue; }
+    const s = sectionOf(line); if(s){ sec = s; if(s==='legends') sawLegends = true;
+      grp = {unit:'U',units:'U',gear:'G',gears:'G',program:'P',programs:'P'}[line.trim().replace(/^\/\/\s*/,'').replace(/\s*\(\d+\)$/,'').replace(/:$/,'').trim().toLowerCase()] || null; continue; }
     if(line.startsWith('//') || line.startsWith('##')) continue;
     let m = line.match(/^(\d+)x?\s+(.+)$/), q, nm;
     if(m){ q = +m[1]; nm = m[2].trim(); }
     else if((m = line.match(/^(.+?)\s*x(\d+)$/))){ nm = m[1].trim(); q = +m[2]; }
-    else continue;
-    cards.push({q, nm, sec});
+    else { skipped++; continue; }
+    cards.push({q, nm, sec, grp});
   }
   const legends = [], unknown = [];
   let legendCards;
@@ -605,7 +619,7 @@ function parseDecklist(text){
   for(const c of legendCards) c.leg = true;
   const deckCards = cards.filter(c => !c.leg && c.sec!=='sideboard').reduce((a,c)=>a+c.q,0);
   const sideCards = cards.filter(c => c.sec==='sideboard').reduce((a,c)=>a+c.q,0);
-  return { name, legends, unknown, deckCards, sideCards, cardLines: cards.length, cards };
+  return { name, legends, unknown, deckCards, sideCards, cardLines: cards.length, cards, skipped };
 }
 
 /* ---------- Widok: Turnieje ---------- */
@@ -758,7 +772,9 @@ function formDeck(){
   } else {
     h += `<label class="f">Legendy talii (3, różne nazwy)</label>` + legendPicker();
     h += `<label class="f">Nazwa talii</label><input type="text" data-f="name" value="${esc(F.name)}" placeholder="puste = nazwy Legend">`;
-    if(F.decklist) h += `<details><summary>Lista kart z deck buildera</summary><pre style="white-space:pre-wrap;font-size:12.5px;background:var(--bg3);border-radius:10px;padding:10px;margin:0">${esc(F.decklist)}</pre></details>`;
+    h += `<label class="f">Karty w talii (opcjonalnie, można uzupełnić później)</label>`;
+    if(navigator.clipboard && navigator.clipboard.readText) h += `<button class="btn sec2" data-a="pasteClip" style="margin-bottom:8px">Wklej listę ze schowka</button>`;
+    h += cardEditor('');
   }
   if(F.id){
     h += `<label class="f">Status</label><div class="seg"><button class="${!F.archived?'on':''}" data-a="arch" data-v="0">Aktywna</button><button class="${F.archived?'on':''}" data-a="arch" data-v="1">Zarchiwizowana</button></div>`;
@@ -772,16 +788,84 @@ function formVer(){
   let h = `<div class="small" style="margin-top:10px">Talia: <b>${esc(d.name)}</b>. ${F.id ? 'Poprawiasz istniejącą wersję – jej mecze zostają przy niej.' : `Nowe mecze będą liczone dla v${F.n}; wyniki ${F.n-1===1?'v1':`v1–v${F.n-1}`} zostają bez zmian.`}</div>`;
   h += `<label class="f">Od kiedy grasz tą wersją</label><input type="date" data-f="date" value="${esc(F.date)}">`;
   h += `<label class="f">Co zmieniłeś i dlaczego?</label><textarea data-f="note" placeholder="np. −2 X, +2 Y – więcej odpowiedzi na aggro">${esc(F.note)}</textarea>`;
-  h += `<label class="f">Lista kart (opcjonalnie)</label><div class="small" style="margin:0 2px 6px">${F.id?'':'Wstawiłem listę poprzedniej wersji – popraw liczby kart albo wklej nową listę z deck buildera (Export deck → Text List → Copy).'}</div>`;
-  if(navigator.clipboard && navigator.clipboard.readText) h += `<button class="btn sec2" data-a="pasteClip">Wklej listę ze schowka</button>`;
-  h += `<textarea data-f="decklist" style="min-height:150px;font-family:ui-monospace,monospace;font-size:13px;margin-top:8px" placeholder="// Legends (3)&#10;1 V: Streetkid&#10;…&#10;// Units (30)&#10;3 …">${esc(F.decklist)}</textarea>`;
-  h += `<button class="btn sec2" data-a="verParse" style="margin-top:8px">Pokaż zmiany</button>`;
+  h += `<label class="f">Karty w talii</label><div class="small" style="margin:0 2px 6px">${F.id?'Poprawiasz listę tej wersji.':'Zaczynasz od kart poprzedniej wersji: zmieniaj liczby przyciskami − / +, dodawaj karty albo wklej całą nową listę z deck buildera (Export deck → Text List → Copy).'} W nawiasie zmiana względem v${prev?prev.n:'?'}.</div>`;
+  if(navigator.clipboard && navigator.clipboard.readText) h += `<button class="btn sec2" data-a="pasteClip" style="margin-bottom:8px">Wklej całą listę ze schowka</button>`;
+  h += cardEditor(prev ? (prev.decklist||'') : '');
   if(prev){
-    h += `<div class="sec">Zmiany względem v${prev.n}</div><div class="card">${diffHTML(prev, {n:F.n, legends:F.legends, decklist:F.decklist.trim()})}</div>`;
+    h += `<div class="sec">Podsumowanie zmian względem v${prev.n}</div><div class="card">${diffHTML(prev, {n:F.n, legends:F.legends, decklist:F.decklist.trim()})}</div>`;
   }
   h += `<label class="f">Legendy tej wersji</label>` + legendPicker();
   if(F.id && d.versions.length>1) h += `<button class="btn danger" data-a="delVer" style="margin-top:20px">Usuń wersję v${F.n}</button>`;
   return h;
+}
+/* ---------- Edytor kart (lista talii jako tekst w formacie „Text List” deck buildera) ---------- */
+const CARD_IDX = new Map(CARDS.map(c => [normName(c[0]), c]));
+const TYPE_GROUPS = [['U','Units'],['G','Gears'],['P','Programs'],['X','Main Deck']];
+function listModel(text){
+  const P = parseDecklist(text), main = new Map(), side = new Map();
+  for(const c of P.cards){
+    if(c.leg) continue;
+    const tgt = c.sec==='sideboard' ? side : main, k = normName(c.nm), info = CARD_IDX.get(k);
+    const e = tgt.get(k) || { name: info ? info[0] : c.nm, q:0, t: info ? info[1] : (c.grp || 'X'), c: info ? info[2] : '' };
+    e.q += c.q; tgt.set(k, e);
+  }
+  return { name:P.name, main, side, unknownLegends:P.unknown };
+}
+const sumQ = m => [...m.values()].reduce((a,e)=>a+e.q,0);
+const byName = (a,b) => a.name.localeCompare(b.name);
+function buildList(M, legends){
+  const out = [];
+  if(M.name) out.push(`# ${M.name}`, '');
+  const legLines = sortLegIds(legends).map(id=>LEG.get(id)).filter(Boolean).map(l=>`1 ${l.base}${l.sub?': '+l.sub:''}`)
+    .concat((M.unknownLegends||[]).map(n=>`1 ${n}`));
+  if(legLines.length){ out.push(`// Legends (${legLines.length})`, ...legLines, ''); }
+  for(const [t,label] of TYPE_GROUPS){
+    const rows = [...M.main.values()].filter(e=>e.t===t && e.q>0).sort(byName);
+    if(rows.length){ out.push(`// ${label} (${rows.reduce((a,e)=>a+e.q,0)})`, ...rows.map(e=>`${e.q} ${e.name}`), ''); }
+  }
+  const sr = [...M.side.values()].filter(e=>e.q>0).sort(byName);
+  if(sr.length){ out.push(`// Sideboard (${sr.reduce((a,e)=>a+e.q,0)})`, ...sr.map(e=>`${e.q} ${e.name}`), ''); }
+  return out.join('\n').trim();
+}
+function cardEditor(prevText){
+  const M = listModel(F.decklist), PM = prevText ? listModel(prevText) : null;
+  const mainN = sumQ(M.main), sideN = sumQ(M.side);
+  let h = `<div class="card">`;
+  h += `<div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><b>Talia główna: ${cardsPl(mainN)}</b>${sideN?`<span class="small">Sideboard: ${cardsPl(sideN)}</span>`:''}</div>`;
+  if(mainN && (mainN<40 || mainN>50)) h += `<div class="small" style="margin-top:2px">Talia constructed według oficjalnych zasad ma 40–50 kart (bez Legend).</div>`;
+  const row = (k, e, s) => {
+    const other = (s==='m' ? M.side : M.main).get(k), total = e.q + (other ? other.q : 0);
+    const pq = PM ? ((s==='m' ? PM.main : PM.side).get(k)?.q || 0) : null, d = pq==null ? 0 : e.q - pq;
+    return `<div class="crow"><span class="cq">${e.q}</span><span class="cn">${e.c?dot(e.c)+' ':''}${esc(e.name)}${d?` <span class="${d>0?'dp':'dm'}">(${d>0?'+':'−'}${Math.abs(d)})</span>`:''}${total>3?' <span class="warn">⚠ >3 kopie</span>':''}</span>
+      <button type="button" data-a="cMinus" data-k="${esc(k)}" data-s="${s}" aria-label="Mniej">−</button><button type="button" data-a="cPlus" data-k="${esc(k)}" data-s="${s}" aria-label="Więcej">+</button></div>`;
+  };
+  if(!mainN && !sideN) h += `<div class="small" style="margin-top:8px">Brak kart. Wklej listę z deck buildera albo dodawaj karty poniżej.</div>`;
+  for(const [t,label] of TYPE_GROUPS){
+    const rows = [...M.main.entries()].filter(([,e])=>e.t===t).sort((a,b)=>byName(a[1],b[1]));
+    if(rows.length) h += `<div class="cgrp">${label} (${rows.reduce((a,[,e])=>a+e.q,0)})</div>` + rows.map(([k,e])=>row(k,e,'m')).join('');
+  }
+  const sr = [...M.side.entries()].sort((a,b)=>byName(a[1],b[1]));
+  if(sr.length) h += `<div class="cgrp">Sideboard (${sumQ(M.side)})</div>` + sr.map(([k,e])=>row(k,e,'s')).join('');
+  if(PM){
+    const gone = [];
+    for(const [s,map,pmap] of [['m',M.main,PM.main],['s',M.side,PM.side]]) for(const [k,e] of pmap) if(!map.has(k)) gone.push({k,e,s});
+    if(gone.length) h += `<div class="cgrp">Usunięte względem poprzedniej wersji</div>` + gone.map(g=>`<div class="crow"><span class="cq dm">0</span><span class="cn">${esc(g.e.name)}${g.s==='s'?' <span class="small">(sideboard)</span>':''} <span class="dm">(−${g.e.q})</span></span><button type="button" data-a="cRestore" data-k="${esc(g.k)}" data-s="${g.s}" aria-label="Przywróć">+</button></div>`).join('');
+  }
+  h += `<div class="addc"><input type="text" list="cardnames" data-f="addName" value="${esc(F.addName||'')}" placeholder="Dodaj kartę – zacznij pisać nazwę" autocomplete="off">
+    <select data-f="addQty">${[1,2,3].map(n=>`<option ${String(F.addQty||1)===String(n)?'selected':''}>${n}</option>`).join('')}</select>
+    <select data-f="addTo"><option value="m">do talii głównej</option><option value="s" ${F.addTo==='s'?'selected':''}>do sideboardu</option></select>
+    <button type="button" class="btn sec2" data-a="cAdd" style="padding:10px">Dodaj</button></div>
+    <datalist id="cardnames">${CARDS.map(c=>`<option value="${esc(c[0])}">`).join('')}</datalist>`;
+  h += `<details style="margin-top:6px"><summary>Edytuj jako tekst</summary>
+    <textarea data-f="decklist" style="min-height:150px;font-family:ui-monospace,monospace;font-size:13px" placeholder="// Units (30)&#10;3 Nazwa karty&#10;…">${esc(F.decklist)}</textarea>
+    <button type="button" class="btn sec2" data-a="verParse" style="margin-top:8px">Zastosuj tekst</button></details>`;
+  return h + `</div>`;
+}
+function editList(fn){ const M = listModel(F.decklist); fn(M); F.decklist = buildList(M, F.legends); renderSheet(); }
+// Przed zapisem: jeśli Legendy wybrane w formularzu różnią się od tych w tekście listy, odśwież listę
+function syncListLegends(){
+  if(!F.decklist || !F.decklist.trim()) return;
+  if(!sameSet(parseDecklist(F.decklist).legends, F.legends)) F.decklist = buildList(listModel(F.decklist), F.legends);
 }
 function applyVerList(){
   const P = parseDecklist(F.decklist);
@@ -863,16 +947,32 @@ const A = {
     openSheet({ kind:'match', id:m.id, deckId:m.deckId, versionId:m.versionId, verManual:true, tournamentId:m.tournamentId, result:m.result, first:m.first||'', legends:[...m.opp.legends],
       manualColors: m.opp.colors.filter(c=>!lc.includes(c)), ptab:'all', date:m.date, note:m.note||'', created:m.created });
   },
-  newDeck(){ openSheet({ kind:'deck', id:null, name:'', legends:[], manualColors:[], ptab:'all', archived:false }); },
+  newDeck(){ openSheet({ kind:'deck', id:null, name:'', legends:[], manualColors:[], ptab:'all', archived:false, decklist:'' }); },
   importDeck(){ openSheet({ kind:'import', text:'', parsed:null, newColors:{} }); },
   parseImport(){ if(!F.text.trim()) return toast('Wklej najpierw listę talii'); doParse(F.text); renderSheet(); },
   async pasteClip(){
     try{ const t = await navigator.clipboard.readText(); if(!t || !t.trim()) return toast('Schowek jest pusty');
-      if(F.kind==='ver'){ F.decklist = t.trim(); applyVerList(); } else { F.text = t; doParse(t); }
+      if(F.kind==='ver' || F.kind==='deck'){ F.decklist = t.trim(); applyVerList(); } else { F.text = t; doParse(t); }
       renderSheet(); }
     catch(e){ toast('Brak dostępu do schowka – wklej ręcznie w pole poniżej'); }
   },
-  verParse(){ applyVerList(); renderSheet(); },
+  verParse(){ const ta = document.querySelector('#sheet textarea[data-f=decklist]'); if(ta) F.decklist = ta.value;
+    const sk = parseDecklist(F.decklist).skipped; applyVerList();
+    if(F.decklist.trim()) F.decklist = buildList(listModel(F.decklist), F.legends);   // porządkuje sekcje i przelicza nagłówki
+    renderSheet(); toast(sk ? `Lista zaktualizowana. Pominięto ${sk} ${sk===1?'linię':(sk%10>=2&&sk%10<=4&&!(sk%100>=12&&sk%100<=14))?'linie':'linii'} bez liczby kopii` : 'Lista zaktualizowana'); },
+  cPlus(el){ editList(M => { const e = (el.dataset.s==='s' ? M.side : M.main).get(el.dataset.k); if(e) e.q++; }); },
+  cMinus(el){ editList(M => { const map = el.dataset.s==='s' ? M.side : M.main, e = map.get(el.dataset.k); if(e){ e.q--; if(e.q<=0) map.delete(el.dataset.k); } }); },
+  cRestore(el){ const d = deckById(F.deckId), prev = F.kind==='ver' && d ? (F.id ? prevVer(d, verById(d, F.id)) : curVer(d)) : null;
+    const pe = prev ? (el.dataset.s==='s' ? listModel(prev.decklist).side : listModel(prev.decklist).main).get(el.dataset.k) : null;
+    if(pe) editList(M => { (el.dataset.s==='s' ? M.side : M.main).set(el.dataset.k, {...pe, q:1}); }); },
+  cAdd(){
+    const nm = (F.addName||'').trim(); if(!nm) return toast('Wpisz nazwę karty');
+    if(matchLegend(nm, false)) return toast('To Legenda – wybierz ją w sekcji Legendy');
+    const k = normName(nm), info = CARD_IDX.get(k), q = +(F.addQty||1), side = F.addTo==='s';
+    F.addName = '';
+    editList(M => { const map = side ? M.side : M.main; const e = map.get(k) || { name: info ? info[0] : nm, q:0, t: info ? info[1] : 'X', c: info ? info[2] : '' }; e.q += q; map.set(k, e); });
+    toast(info ? `Dodano ${q}× ${info[0]}` : `Nie ma takiej karty w bazie – dodaję jako „${nm}”`);
+  },
   openDeck(el){ S.tab='decks'; S.detail = {type:'deck', id:el.dataset.id}; render(); window.scrollTo(0,0); },
   openVer(el){ S.detail = {type:'ver', deckId:el.dataset.deck, id:el.dataset.id}; render(); window.scrollTo(0,0); },
   newVer(el){ const d = deckById(el.dataset.id); if(!d) return; const cv = curVer(d), lc = legColors(cv.legends);
@@ -891,7 +991,7 @@ const A = {
   verStats(el){ S.sf.deck = el.dataset.deck; S.sf.ver = el.dataset.id; S.sf.tour='all'; S.tab='stats'; S.detail=null; render(); window.scrollTo(0,0); },
   vGroup(el){ S.vgroup = el.dataset.g; render(); },
   impColor(el){ const i = el.dataset.i, c = el.dataset.c; F.newColors[i] = F.newColors[i]===c ? undefined : c; renderSheet(); },
-  sheetNewDeck(){ F = { kind:'deck', id:null, name:'', legends:[], manualColors:[], ptab:'all', archived:false, thenMatch:true }; renderSheet(); },
+  sheetNewDeck(){ F = { kind:'deck', id:null, name:'', legends:[], manualColors:[], ptab:'all', archived:false, decklist:'', thenMatch:true }; renderSheet(); },
   editDeck(el){ const d = deckById(el.dataset.id); if(!d) return;
     openSheet({ kind:'deck', id:d.id, name:d.name, legends:[], manualColors:[], ptab:'all', archived:!!d.archived }); },
   deckStats(el){ S.sf.deck = el.dataset.id; S.sf.ver = 'all'; S.sf.tour='all'; S.tab='stats'; S.detail=null; render(); window.scrollTo(0,0); },
@@ -969,6 +1069,7 @@ const SAVE = {
     }
     if(!F.legends.length && !F.manualColors.length) return toast('Wybierz Legendy lub kolory talii');
     const name = F.name.trim() || sortLegIds(F.legends).map(id=>LEG.get(id)?.base).join(' / ') || finalColors().join('');
+    syncListLegends();
     const now = Date.now();
     const d = { id:uid(), name, archived:false, created:now,
       versions:[{ id:uid(), n:1, date:today(), created:now, legends:[...F.legends], colors:finalColors(), decklist:F.decklist||'', note:'' }] };
@@ -1016,6 +1117,7 @@ const SAVE = {
     const d = deckById(F.deckId); if(!d) return closeSheet();
     if(!F.date) return toast('Podaj datę');
     if(!F.legends.length && !F.manualColors.length) return toast('Wybierz Legendy lub kolory');
+    syncListLegends();
     const colors = finalColors(), list = F.decklist.trim(), note = F.note.trim();
     const isNew = !F.id;
     if(F.id){
@@ -1110,7 +1212,7 @@ document.addEventListener('paste', e => {
   const el = e.target;
   if(F && F.kind==='import' && el.dataset && el.dataset.f==='text')
     setTimeout(()=>{ F.text = el.value; doParse(F.text); renderSheet(); }, 0);
-  if(F && F.kind==='ver' && el.dataset && el.dataset.f==='decklist')
+  if(F && (F.kind==='ver' || F.kind==='deck') && el.dataset && el.dataset.f==='decklist')
     setTimeout(()=>{ F.decklist = el.value; applyVerList(); renderSheet(); }, 0);
 });
 window.addEventListener('storage', e => { if(e.key===STORE){ D = load(); rebuildLegends(); if(!F) render(); } });
