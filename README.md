@@ -4,6 +4,7 @@ Prosta aplikacja mobilna (PWA) do ręcznego zapisywania wyników meczy Bo3 w Cyb
 
 - **Talie:** 3 Legendy i kolory. Kolory ustawiają się z Legend, można też je zaznaczyć ręcznie.
 - **Import talii z oficjalnego deck buildera** (cyberpunktcg.com): w builderze Export deck → Format *Text List* albo *Melee* → Copy, a w aplikacji Talie → „Importuj z deck buildera” → wklej. Aplikacja rozpoznaje nazwę talii i 3 Legendy, a lista kart zapisuje się przy talii.
+- **Wersje talii (v1, v2…):** przycisk „Zmień talię” zapisuje nową wersję z datą, opisem zmian i listą kart (zaczyna od listy poprzedniej wersji albo od listy wklejonej z buildera). Aplikacja wylicza różnice (+/− karty, zmiana Legend), pokazuje win% każdej wersji ze zmianą w pp i porównuje matchupy między wersjami. Mecze przypisują się do wersji automatycznie (według daty), z możliwością zmiany.
 - **Mecze:** wynik (2-0, 2-1, 1-2, 0-2, 1-1, ID, BYE), kto zaczynał grę 1, archetyp przeciwnika (0–3 Legendy i kolory), data, notatka.
 - **Turnieje:** opcjonalne. Mecz bez turnieju jest meczem towarzyskim.
 - **Statystyki:** liczba meczy Bo3, win% = W/(W+L+D), rekord W-L-D, bilans gier, win% przy rozpoczynaniu i przy grze jako drugi, win% na archetypy przeciwników (po trójce Legend, po kolorach albo po pojedynczej Legendzie). Filtry: talia, turniej. BYE nie wlicza się do win%.
@@ -15,6 +16,13 @@ Lista 29 Legend pochodzi z oficjalnej bazy kart cyberpunktcg.com (stan na 17.12.
 
 1. Otwórz adres GitHub Pages tego repozytorium w Chrome (Android) albo Safari (iPhone).
 2. Android: menu ⋮ → „Dodaj do ekranu głównego” / „Zainstaluj aplikację”. iPhone: Udostępnij → „Do ekranu początkowego”.
+
+## Aktualizacja aplikacji (bez utraty danych)
+
+Dane są w pamięci przeglądarki przypisanej do adresu strony. Aktualizacja podmienia tylko pliki aplikacji.
+Nowa wersja pobiera się w tle przy uruchomieniu z internetem. Od wersji 1.2 aplikacja pokazuje wtedy baner „Dostępna nowa wersja” z przyciskiem „Odśwież”.
+Ze starszej wersji: uruchom aplikację z internetem, zamknij ją całkowicie i uruchom ponownie. Numer wersji jest w zakładce „Więcej”.
+Nie usuwaj aplikacji z ekranu głównego i nie czyść danych przeglądarki/strony, bo to kasuje dane. Przed większymi zmianami zrób kopię JSON.
 
 ## Pliki
 

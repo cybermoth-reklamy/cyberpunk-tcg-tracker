@@ -115,6 +115,16 @@ textarea{min-height:70px;resize:vertical}
 .datehdr{font-size:12.5px;color:var(--mut);margin:12px 2px 2px;font-weight:600}
 details>summary{cursor:pointer;color:var(--mut);font-size:14px;margin:14px 2px 8px}
 .hidden{display:none!important}
+.dp{color:var(--win);font-weight:600}.dm{color:var(--loss);font-weight:600}
+.vb{display:inline-block;font-size:12px;font-weight:700;border:1px solid var(--line);background:var(--bg3);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.delta{font-size:12.5px;font-weight:700}
+.vrow .note{display:block;font-size:13.5px;margin-top:4px;white-space:pre-wrap;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cmp{display:grid;grid-template-columns:1fr auto auto auto;gap:4px 10px;align-items:center;font-size:13px}
+.cmp .h{color:var(--mut);font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.cmp .lbl{grid-column:1/-1;margin-top:8px}
+.cmp .v{text-align:right;white-space:nowrap}
+.updbar{position:fixed;left:10px;right:10px;top:calc(60px + var(--safe-t));z-index:30;background:var(--acc);color:var(--accfg);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.updbar button{margin-left:auto;border:0;border-radius:8px;background:var(--accfg);color:var(--acc);padding:8px 12px;font-weight:700}
 </style>
 </head>
 <body>
@@ -130,7 +140,7 @@ details>summary{cursor:pointer;color:var(--mut);font-size:14px;margin:14px 2px 8
 <div id="sheet" class="hidden"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const STORE = 'cptcg-tracker-v1';
 
 /* ---------- Kolory gry ---------- */
@@ -185,7 +195,7 @@ function emptyData(){
     hiddenLegends:['cb-rebecca-having-a-moment'],
     settings:{ lastDeckId:null, lastTournamentId:null, lastBackup:null } };
 }
-let D = load();
+let D, MIGRATED = false;
 function load(){
   try{
     const raw = localStorage.getItem(STORE);
@@ -199,6 +209,23 @@ function normalize(d){
   o.settings = Object.assign(emptyData().settings, (d && d.settings) || {});
   for(const k of ['decks','tournaments','matches','customLegends','hiddenLegends']) if(!Array.isArray(o[k])) o[k] = [];
   o.matches.forEach(m => { m.opp = m.opp || {legends:[],colors:[]}; m.opp.legends = m.opp.legends||[]; m.opp.colors = m.opp.colors||[]; });
+  // v1.2: wersje talii. Stare talie dostają wersję v1 z obecnym składem; mecze bez wersji trafiają do wersji z ich daty.
+  o.decks.forEach(d => {
+    d.legends = d.legends || []; d.colors = d.colors || [];
+    if(!Array.isArray(d.versions) || !d.versions.length){
+      const dates = o.matches.filter(m=>m.deckId===d.id).map(m=>m.date).sort();
+      const created = d.created || Date.now();
+      d.versions = [{ id:uid(), n:1, date: dates[0] || localDate(created), created,
+        legends:[...d.legends], colors:[...d.colors], decklist:d.decklist||'', note:'' }];
+      MIGRATED = true;
+    }
+    syncDeck(d);
+  });
+  o.matches.forEach(m => {
+    const d = o.decks.find(x=>x.id===m.deckId); if(!d) return;
+    if(!m.versionId || !d.versions.some(v=>v.id===m.versionId)){ m.versionId = versionForDate(d, m.date).id; MIGRATED = true; }
+  });
+  o.v = 2;
   return o;
 }
 function save(){ localStorage.setItem(STORE, JSON.stringify(D)); rebuildLegends(); }
@@ -209,7 +236,6 @@ function rebuildLegends(){
   for(const l of [...BUILTIN, ...D.customLegends]){ LEG.set(l.id, l); cnt[l.base.toLowerCase()] = (cnt[l.base.toLowerCase()]||0)+1; }
   DUP = new Set(Object.keys(cnt).filter(k => cnt[k] > 1));
 }
-rebuildLegends();
 function allLegends(){ return [...BUILTIN, ...D.customLegends]; }
 function visibleLegends(){ return allLegends().filter(l => !D.hiddenLegends.includes(l.id)); }
 
@@ -249,13 +275,73 @@ const pctCls = p => p==null ? '' : p>=0.55 ? 'pg' : p<0.45 ? 'pb' : 'pm';
 const rec = t => `${t.w}-${t.l}-${t.d}`;
 function sortedMatches(ms){ return [...ms].sort((a,b)=> b.date.localeCompare(a.date) || (b.created||0)-(a.created||0)); }
 
+const localDate = ts => { const d = new Date(ts); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+/* ---------- Wersje talii ---------- */
+const verById = (d, id) => d ? d.versions.find(v => v.id === id) : null;
+const curVer = d => d.versions[d.versions.length-1];
+function syncDeck(d){ d.versions.sort((a,b)=>a.n-b.n); const c = curVer(d); d.legends = [...c.legends]; d.colors = [...c.colors]; d.decklist = c.decklist || ''; }
+function versionForDate(d, date){ let pick = d.versions[0]; for(const v of d.versions) if(v.date <= date) pick = v; return pick; }
+const prevVer = (d, v) => d.versions.find(x => x.n === v.n-1) || null;
+const verMatches = (v, withBye) => D.matches.filter(m => m.versionId===v.id && (withBye || m.result!=='BYE'));
+function verTxt(m){ const d = deckById(m.deckId); if(!d || d.versions.length<2) return ''; const v = verById(d, m.versionId); return v ? 'v'+v.n : ''; }
+const sameSet = (a,b) => a.length===b.length && a.every(x=>b.includes(x));
+// Różnice między listami kart (bez Legend – te porównujemy osobno)
+function cardCounts(text){
+  const m = new Map();
+  for(const c of parseDecklist(text).cards){ if(c.leg) continue;
+    const side = c.sec==='sideboard', k = normName(c.nm)+(side?'|s':'|m');
+    const e = m.get(k) || {name:c.nm, side, q:0}; e.q += c.q; m.set(k, e); }
+  return m;
+}
+function deckDiff(oldText, newText){
+  const a = cardCounts(oldText), b = cardCounts(newText), out = [];
+  for(const k of new Set([...a.keys(), ...b.keys()])){
+    const qa = a.get(k)?.q||0, qb = b.get(k)?.q||0; if(qa===qb) continue;
+    const e = b.get(k) || a.get(k); out.push({name:e.name, side:e.side, d:qb-qa});
+  }
+  return out.sort((x,y)=> x.side-y.side || (y.d>0)-(x.d>0) || x.name.localeCompare(y.name));
+}
+function diffHTML(prev, cur){
+  const add = cur.legends.filter(x=>!prev.legends.includes(x)), rem = prev.legends.filter(x=>!cur.legends.includes(x));
+  let h = '';
+  if(add.length || rem.length) h += `<div style="margin-bottom:6px"><span class="small">Legendy: </span>${rem.map(id=>`<span class="dm">−</span>${legPill(id)}`).join(' ')} ${add.map(id=>`<span class="dp">+</span>${legPill(id)}`).join(' ')}</div>`;
+  if(prev.decklist && cur.decklist){
+    const dd = deckDiff(prev.decklist, cur.decklist);
+    const row = x => `<div class="${x.d>0?'dp':'dm'}">${x.d>0?'+':'−'}${Math.abs(x.d)} ${esc(x.name)}</div>`;
+    const main = dd.filter(x=>!x.side), side = dd.filter(x=>x.side);
+    if(main.length) h += `<div class="small">Talia główna</div>${main.map(row).join('')}`;
+    if(side.length) h += `<div class="small" style="margin-top:6px">Sideboard</div>${side.map(row).join('')}`;
+    if(!dd.length) h += `<div class="small">Lista kart bez zmian.</div>`;
+  } else if(cur.decklist && !prev.decklist) h += `<div class="small">v${prev.n||'?'} nie ma zapisanej listy kart, więc różnic w kartach nie da się wyliczyć.</div>`;
+  else if(!cur.decklist) h += `<div class="small">Bez listy kart – zmiany opisuje tylko notatka.</div>`;
+  return h;
+}
+function diffSummary(prev, cur){
+  const parts = [];
+  if(!sameSet(prev.legends, cur.legends)) parts.push('zmiana Legend');
+  if(prev.decklist && cur.decklist){
+    const dd = deckDiff(prev.decklist, cur.decklist);
+    const plus = dd.filter(x=>x.d>0).reduce((a,x)=>a+x.d,0), minus = dd.filter(x=>x.d<0).reduce((a,x)=>a-x.d,0);
+    if(plus||minus) parts.push(`<span class="dp">+${plus}</span> / <span class="dm">−${minus}</span> kart`);
+  }
+  return parts.join(' · ');
+}
+function deltaHTML(cur, prev){
+  if(cur==null || prev==null) return '';
+  const d = Math.round((cur-prev)*100);
+  if(d===0) return `<span class="delta" style="color:var(--mut)">± 0 pp</span>`;
+  return `<span class="delta ${d>0?'dp':'dm'}">${d>0?'▲ +':'▼ −'}${Math.abs(d)} pp</span>`;
+}
+
+D = load(); rebuildLegends(); if(MIGRATED) save();
+
 function toast(msg){
   const t = document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t);
   setTimeout(()=>t.remove(), 2200);
 }
 
 /* ---------- Nawigacja ---------- */
-const S = { tab:'matches', detail:null, sf:{deck:'all', tour:'all', group:'trio'}, showArchived:false };
+const S = { tab:'matches', detail:null, sf:{deck:'all', tour:'all', ver:'all', group:'trio'}, vgroup:'trio', showArchived:false };
 const TITLES = { matches:'Mecze', stats:'Statystyki', decks:'Talie', tours:'Turnieje', more:'Więcej' };
 function render(){
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
@@ -263,6 +349,8 @@ function render(){
   $('#hdrx').innerHTML = '';
   let html = '';
   if(S.detail && S.detail.type === 'tour'){ html = viewTour(S.detail.id); }
+  else if(S.detail && S.detail.type === 'deck'){ html = viewDeck(S.detail.id); }
+  else if(S.detail && S.detail.type === 'ver'){ html = viewVer(S.detail.deckId, S.detail.id); }
   else if(S.tab==='matches') html = viewMatches();
   else if(S.tab==='stats') html = viewStats();
   else if(S.tab==='decks') html = viewDecks();
@@ -278,7 +366,9 @@ function matchRow(m, idx){
   const d = deckById(m.deckId), t = m.tournamentId ? tourById(m.tournamentId) : null;
   const meta = [];
   if(idx!=null) meta.push(`Mecz ${idx}`);
-  if(idx==null || !t || t.deckId!==m.deckId) meta.push(deckLabel(d));
+  const vt = verTxt(m);
+  if(idx==null || !t || t.deckId!==m.deckId) meta.push(deckLabel(d) + (vt?` <span class="vb">${vt}</span>`:''));
+  else if(vt) meta.push(`<span class="vb" style="margin-left:0">${vt}</span>`);
   if(idx==null) meta.push(t ? esc(t.name) : 'towarzyski');
   if(m.first==='me') meta.push('start: ja'); else if(m.first==='opp') meta.push('start: rywal');
   if(m.note) meta.push('✎');
@@ -315,6 +405,7 @@ function viewMatches(){
 function filterMatches(f){
   return D.matches.filter(m =>
     (f.deck==='all' || m.deckId===f.deck) &&
+    (f.deck==='all' || !f.ver || f.ver==='all' || m.versionId===f.ver) &&
     (f.tour==='all' || (f.tour==='none' ? !m.tournamentId : f.tour==='anyt' ? !!m.tournamentId : m.tournamentId===f.tour)));
 }
 function groupMatchups(ms, mode){
@@ -368,10 +459,13 @@ function statsBlock(ms, group, groupAction){
 function viewStats(){
   const f = S.sf;
   if(f.deck!=='all' && !deckById(f.deck)) f.deck='all';
+  const fd = f.deck!=='all' ? deckById(f.deck) : null;
+  if(!fd || !verById(fd, f.ver)) f.ver = 'all';
   if(!['all','none','anyt'].includes(f.tour) && !tourById(f.tour)) f.tour='all';
   let h = `<div class="filters">
     <select data-a="sfDeck" aria-label="Talia"><option value="all">Wszystkie talie</option>${D.decks.map(d=>`<option value="${d.id}" ${f.deck===d.id?'selected':''}>${esc(d.name)}${d.archived?' (arch.)':''}</option>`).join('')}</select>
     <select data-a="sfTour" aria-label="Turniej"><option value="all">Wszystkie mecze</option><option value="anyt" ${f.tour==='anyt'?'selected':''}>Tylko turnieje</option><option value="none" ${f.tour==='none'?'selected':''}>Tylko towarzyskie</option>${sortedTours().map(t=>`<option value="${t.id}" ${f.tour===t.id?'selected':''}>${esc(t.name)} (${fmtDate(t.date)})</option>`).join('')}</select>
+    ${fd && fd.versions.length>1 ? `<select data-a="sfVer" aria-label="Wersja talii" style="grid-column:1/-1"><option value="all">Wszystkie wersje talii</option>${[...fd.versions].reverse().map(v=>`<option value="${v.id}" ${f.ver===v.id?'selected':''}>v${v.n} – od ${fmtDate(v.date)}${v===curVer(fd)?' (aktualna)':''}</option>`).join('')}</select>` : ''}
   </div>`;
   return h + statsBlock(filterMatches(f), f.group, 'sfGroup');
 }
@@ -379,11 +473,83 @@ function viewStats(){
 /* ---------- Widok: Talie ---------- */
 function deckCard(d){
   const t = tally(D.matches.filter(m=>m.deckId===d.id && m.result!=='BYE'));
+  const cv = curVer(d), many = d.versions.length>1, tc = many ? tally(verMatches(cv)) : null;
   return `<div class="card">
-    <div style="display:flex;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0"><b style="font-size:17px">${esc(d.name)}</b>
+    <div style="display:flex;align-items:flex-start;gap:8px" data-a="openDeck" data-id="${d.id}"><div style="flex:1;min-width:0"><b style="font-size:17px">${esc(d.name)}</b>${many?`<span class="vb">v${cv.n}</span>`:''}
     <div style="margin-top:6px">${archHTML(d.legends, d.colors)}</div></div>
-    <div style="text-align:right"><span class="pct ${pctCls(t.pct)}" style="font-size:20px">${pctTxt(t.pct)}</span><div class="small">${rec(t)} · ${t.n} m.</div></div></div>
-    <div class="btnrow" style="margin-top:10px"><button class="btn sec2" data-a="deckStats" data-id="${d.id}">Statystyki</button><button class="btn sec2" data-a="editDeck" data-id="${d.id}">Edytuj</button></div></div>`;
+    <div style="text-align:right"><span class="pct ${pctCls(t.pct)}" style="font-size:20px">${pctTxt(t.pct)}</span><div class="small">${rec(t)} · ${t.n} m.</div>
+    ${many?`<div class="small" style="margin-top:2px">v${cv.n}: <b class="${pctCls(tc.pct)}">${pctTxt(tc.pct)}</b> (${tc.n} m.)</div>`:''}</div></div>
+    <div class="btnrow" style="margin-top:10px"><button class="btn sec2" data-a="openDeck" data-id="${d.id}" style="padding:12px 6px;font-size:14.5px">Historia</button><button class="btn sec2" data-a="deckStats" data-id="${d.id}" style="padding:12px 6px;font-size:14.5px">Statystyki</button><button class="btn sec2" data-a="newVer" data-id="${d.id}" style="padding:12px 6px;font-size:14.5px">Zmień talię</button></div></div>`;
+}
+function viewDeck(id){
+  const d = deckById(id);
+  if(!d){ S.detail=null; return viewDecks(); }
+  $('#title').textContent = d.name;
+  $('#hdrx').innerHTML = `<button class="iconbtn" data-a="editDeck" data-id="${d.id}" aria-label="Edytuj talię">✎</button>`;
+  const all = tally(D.matches.filter(m=>m.deckId===d.id && m.result!=='BYE')), cv = curVer(d);
+  let h = `<div class="card"><div>${archHTML(d.legends, d.colors)}</div>
+    <div class="small" style="margin-top:6px">Aktualna wersja: <b>v${cv.n}</b> od ${fmtDate(cv.date)}${d.archived?' · zarchiwizowana':''}</div>
+    <div class="kpis" style="margin-top:10px"><div class="kpi"><b>${all.n}</b><span>meczy (wszystkie wersje)</span></div>
+    <div class="kpi"><b class="${pctCls(all.pct)}">${pctTxt(all.pct)}</b><span>win%</span></div>
+    <div class="kpi"><b>${rec(all)}</b><span>W-L-D</span></div></div></div>`;
+  h += `<button class="btn" data-a="newVer" data-id="${d.id}">+ Zmień talię (nowa wersja v${cv.n+1})</button>`;
+  h += `<button class="btn sec2" data-a="deckStats" data-id="${d.id}">Statystyki talii</button>`;
+  h += `<div class="sec">Historia wersji</div><div class="list">`;
+  for(const v of [...d.versions].reverse()){
+    const t = tally(verMatches(v)), pv = prevVer(d, v), tp = pv ? tally(verMatches(pv)) : null;
+    const sum = pv ? diffSummary(pv, v) : 'pierwsza wersja';
+    h += `<button class="row vrow" data-a="openVer" data-deck="${d.id}" data-id="${v.id}"><span class="mid">
+      <b>v${v.n}</b>${v===cv?' <span class="vb" style="margin-left:4px">aktualna</span>':''} <span class="small">od ${fmtDate(v.date)}</span>
+      ${v.note?`<span class="note">${esc(v.note)}</span>`:''}
+      ${sum?`<span class="meta">${sum}</span>`:''}</span>
+      <span style="text-align:right;flex:none"><span class="pct ${pctCls(t.pct)}" style="font-size:18px">${pctTxt(t.pct)}</span>
+      <span class="meta">${rec(t)} · ${t.n} m.</span>${tp?`<span style="display:block;margin-top:2px">${deltaHTML(t.pct, tp.pct)}</span>`:''}</span></button>`;
+  }
+  h += `</div><div class="small" style="margin-top:10px">pp = punkty procentowe względem poprzedniej wersji. Przy niewielu meczach (mniej niż ok. 10 na wersję) różnice win% mogą być przypadkowe.</div>`;
+  return h;
+}
+function compareHTML(prevMs, curMs, mode, pn, cn){
+  const a = new Map(groupMatchups(prevMs, mode).map(r=>[r.k,r.t])), b = new Map(groupMatchups(curMs, mode).map(r=>[r.k,r.t]));
+  const keys = [...new Set([...a.keys(), ...b.keys()])].sort((x,y)=> (x==='?')-(y==='?') || ((b.get(y)?.n||0)+(a.get(y)?.n||0))-((b.get(x)?.n||0)+(a.get(x)?.n||0)));
+  if(!keys.length) return `<div class="empty">Brak meczy do porównania.</div>`;
+  let h = `<div class="card"><div class="cmp"><span class="h">Archetyp</span><span class="h v">v${pn}</span><span class="h v">v${cn}</span><span class="h v">zmiana</span>`;
+  for(const k of keys){
+    const ta = a.get(k), tb = b.get(k);
+    h += `<div class="lbl">${groupLabel(k, mode)}</div><span></span>
+      <span class="v">${ta?`<b class="${pctCls(ta.pct)}">${pctTxt(ta.pct)}</b> <span class="small">(${ta.n})</span>`:'<span class="small">–</span>'}</span>
+      <span class="v">${tb?`<b class="${pctCls(tb.pct)}">${pctTxt(tb.pct)}</b> <span class="small">(${tb.n})</span>`:'<span class="small">–</span>'}</span>
+      <span class="v">${ta&&tb?deltaHTML(tb.pct, ta.pct):''}</span>`;
+  }
+  return h + `</div></div>`;
+}
+function viewVer(deckId, verId){
+  const d = deckById(deckId), v = verById(d, verId);
+  if(!d || !v){ S.detail = d ? {type:'deck', id:d.id} : null; return d ? viewDeck(d.id) : viewDecks(); }
+  $('#title').textContent = `${d.name} · v${v.n}`;
+  $('#hdrx').innerHTML = `<button class="iconbtn" data-a="editVer" data-deck="${d.id}" data-id="${v.id}" aria-label="Popraw wersję">✎</button>`;
+  const pv = prevVer(d, v), ms = verMatches(v, true);
+  let h = `<div class="card"><div class="small">Wersja v${v.n} · od ${fmtDate(v.date)}${v===curVer(d)?' · aktualna':''}</div>
+    <div style="margin-top:6px">${archHTML(v.legends, v.colors)}</div>
+    ${v.note?`<div style="margin-top:8px;white-space:pre-wrap">${esc(v.note)}</div>`:''}</div>`;
+  if(pv) h += `<div class="sec">Zmiany względem v${pv.n}</div><div class="card">${diffHTML(pv, v)}</div>`;
+  h += `<div class="sec">Wyniki tej wersji</div>`;
+  const real = ms.filter(m=>m.result!=='BYE'), t = tally(real), tp = pv ? tally(verMatches(pv)) : null;
+  h += `<div class="card"><div class="kpis"><div class="kpi"><b>${t.n}</b><span>meczy Bo3</span></div>
+    <div class="kpi"><b class="${pctCls(t.pct)}">${pctTxt(t.pct)}</b><span>win%</span></div>
+    <div class="kpi"><b>${rec(t)}</b><span>W-L-D</span></div></div>
+    ${tp?`<div class="small" style="margin-top:8px">v${pv.n}: ${pctTxt(tp.pct)} (${rec(tp)}, ${tp.n} m.) → v${v.n}: ${pctTxt(t.pct)} ${deltaHTML(t.pct, tp.pct)}</div>`:''}</div>`;
+  h += `<button class="btn sec2" data-a="verStats" data-deck="${d.id}" data-id="${v.id}">Pełne statystyki v${v.n}</button>`;
+  if(pv){
+    h += `<div class="sec">Matchupy: v${pv.n} → v${v.n}</div>`;
+    h += `<div class="seg">
+      <button class="${S.vgroup==='trio'?'on':''}" data-a="vGroup" data-g="trio">3 Legendy</button>
+      <button class="${S.vgroup==='colors'?'on':''}" data-a="vGroup" data-g="colors">Kolory</button>
+      <button class="${S.vgroup==='legend'?'on':''}" data-a="vGroup" data-g="legend">Pojedyncza Legenda</button></div>`;
+    h += compareHTML(verMatches(pv), real, S.vgroup, pv.n, v.n);
+  }
+  if(v.decklist) h += `<details><summary>Lista kart v${v.n}</summary><pre style="white-space:pre-wrap;font-size:12.5px;background:var(--bg3);border-radius:10px;padding:10px;margin:0">${esc(v.decklist)}</pre></details>`;
+  h += `<div class="sec">Mecze tej wersji (${ms.length})</div><div class="list">${ms.length ? sortedMatches(ms).map(m=>matchRow(m)).join('') : '<div class="empty">Brak meczy.</div>'}</div>`;
+  return h;
 }
 function viewDecks(){
   let h = `<button class="btn" data-a="newDeck">+ Nowa talia</button><button class="btn sec2" data-a="importDeck" style="margin-bottom:12px">⇩ Importuj z deck buildera</button>`;
@@ -436,10 +602,10 @@ function parseDecklist(text){
     if(l){ if(!legends.includes(l.id)) legends.push(l.id); }
     else if(!unknown.includes(c.nm)) unknown.push(c.nm);
   }
-  const legSet = new Set(legendCards);
-  const deckCards = cards.filter(c => !legSet.has(c) && c.sec!=='sideboard').reduce((a,c)=>a+c.q,0);
+  for(const c of legendCards) c.leg = true;
+  const deckCards = cards.filter(c => !c.leg && c.sec!=='sideboard').reduce((a,c)=>a+c.q,0);
   const sideCards = cards.filter(c => c.sec==='sideboard').reduce((a,c)=>a+c.q,0);
-  return { name, legends, unknown, deckCards, sideCards, cardLines: cards.length };
+  return { name, legends, unknown, deckCards, sideCards, cardLines: cards.length, cards };
 }
 
 /* ---------- Widok: Turnieje ---------- */
@@ -513,6 +679,7 @@ function renderSheet(){
   else if(F.kind==='tour'){ title = F.id ? 'Edytuj turniej' : 'Nowy turniej'; body = formTour(); }
   else if(F.kind==='legend'){ title = 'Nowa Legenda'; body = formLegend(); }
   else if(F.kind==='import'){ title = 'Import z deck buildera'; body = formImport(); }
+  else if(F.kind==='ver'){ title = F.id ? `Popraw wersję v${F.n}` : `Zmiana talii – nowa wersja v${F.n}`; body = formVer(); }
   foot = `<button class="btn sec2" data-a="cancel" style="flex:1">Anuluj</button><button class="btn" data-a="save" style="flex:2">${F.kind==='import'?'Dalej →':'Zapisz'}</button>`;
   $('#sheet').innerHTML = `<header><button class="iconbtn" data-a="cancel" aria-label="Zamknij">✕</button><h1>${title}</h1></header><div class="sbody">${body}</div><div class="sfoot">${foot}</div>`;
   $('#sheet').scrollTop = keepScroll;
@@ -559,6 +726,8 @@ function formMatch(){
   const decks = D.decks.filter(d=>!d.archived || d.id===F.deckId);
   if(!D.decks.length) return `<div class="empty">Najpierw dodaj swoją talię.</div><button class="btn" data-a="sheetNewDeck">+ Nowa talia</button>`;
   let h = `<label class="f">Moja talia</label><select data-f="deckId">${decks.map(d=>`<option value="${d.id}" ${F.deckId===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select>`;
+  const fdk = deckById(F.deckId);
+  if(fdk && fdk.versions.length>1) h += `<label class="f">Wersja talii</label><select data-f="versionId">${[...fdk.versions].reverse().map(v=>`<option value="${v.id}" ${F.versionId===v.id?'selected':''}>v${v.n} – od ${fmtDate(v.date)}${v===curVer(fdk)?' (aktualna)':''}</option>`).join('')}</select>`;
   h += `<label class="f">Turniej</label><select data-f="tournamentId" data-a2="tourChange"><option value="">— towarzyski (bez turnieju) —</option>${sortedTours().map(t=>`<option value="${t.id}" ${F.tournamentId===t.id?'selected':''}>${esc(t.name)} (${fmtDate(t.date)})</option>`).join('')}</select>`;
   h += `<label class="f">Wynik meczu Bo3 (moje gry – gry rywala)</label><div class="resgrid">`;
   for(const r of RES_ORDER){ const o = RESULTS[r].o; h += `<button class="r${o} ${F.result===r?'on':''}" data-a="result" data-r="${r}">${r}</button>`; }
@@ -579,14 +748,48 @@ function formMatch(){
   return h;
 }
 function formDeck(){
-  let h = `<label class="f">Legendy talii (3, różne nazwy)</label>` + legendPicker();
-  h += `<label class="f">Nazwa talii</label><input type="text" data-f="name" value="${esc(F.name)}" placeholder="puste = nazwy Legend">`;
-  if(F.decklist) h += `<details><summary>Lista kart z deck buildera</summary><pre style="white-space:pre-wrap;font-size:12.5px;background:var(--bg3);border-radius:10px;padding:10px;margin:0">${esc(F.decklist)}</pre></details>`;
+  let h = '';
+  if(F.id){
+    const d = deckById(F.id), cv = curVer(d);
+    h += `<label class="f">Nazwa talii</label><input type="text" data-f="name" value="${esc(F.name)}" placeholder="puste = nazwy Legend">`;
+    h += `<div class="card" style="margin-top:14px"><div class="small" style="margin-bottom:8px">Skład talii (Legendy, karty) zmieniasz przez nową wersję – wtedy wyniki przed i po zmianie liczą się osobno. Pomyłkę w obecnej wersji poprawisz bez tworzenia nowej.</div>
+      <button class="btn sec2" data-a="newVer" data-id="${d.id}">Zmień talię (nowa wersja v${cv.n+1})</button>
+      <button class="btn sec2" data-a="editVer" data-deck="${d.id}" data-id="${cv.id}">Popraw aktualną wersję v${cv.n}</button></div>`;
+  } else {
+    h += `<label class="f">Legendy talii (3, różne nazwy)</label>` + legendPicker();
+    h += `<label class="f">Nazwa talii</label><input type="text" data-f="name" value="${esc(F.name)}" placeholder="puste = nazwy Legend">`;
+    if(F.decklist) h += `<details><summary>Lista kart z deck buildera</summary><pre style="white-space:pre-wrap;font-size:12.5px;background:var(--bg3);border-radius:10px;padding:10px;margin:0">${esc(F.decklist)}</pre></details>`;
+  }
   if(F.id){
     h += `<label class="f">Status</label><div class="seg"><button class="${!F.archived?'on':''}" data-a="arch" data-v="0">Aktywna</button><button class="${F.archived?'on':''}" data-a="arch" data-v="1">Zarchiwizowana</button></div>`;
     h += `<button class="btn danger" data-a="delDeck" style="margin-top:20px">Usuń talię</button>`;
   }
   return h;
+}
+function formVer(){
+  const d = deckById(F.deckId); if(!d) return '';
+  const prev = F.id ? prevVer(d, verById(d, F.id)) : curVer(d);
+  let h = `<div class="small" style="margin-top:10px">Talia: <b>${esc(d.name)}</b>. ${F.id ? 'Poprawiasz istniejącą wersję – jej mecze zostają przy niej.' : `Nowe mecze będą liczone dla v${F.n}; wyniki ${F.n-1===1?'v1':`v1–v${F.n-1}`} zostają bez zmian.`}</div>`;
+  h += `<label class="f">Od kiedy grasz tą wersją</label><input type="date" data-f="date" value="${esc(F.date)}">`;
+  h += `<label class="f">Co zmieniłeś i dlaczego?</label><textarea data-f="note" placeholder="np. −2 X, +2 Y – więcej odpowiedzi na aggro">${esc(F.note)}</textarea>`;
+  h += `<label class="f">Lista kart (opcjonalnie)</label><div class="small" style="margin:0 2px 6px">${F.id?'':'Wstawiłem listę poprzedniej wersji – popraw liczby kart albo wklej nową listę z deck buildera (Export deck → Text List → Copy).'}</div>`;
+  if(navigator.clipboard && navigator.clipboard.readText) h += `<button class="btn sec2" data-a="pasteClip">Wklej listę ze schowka</button>`;
+  h += `<textarea data-f="decklist" style="min-height:150px;font-family:ui-monospace,monospace;font-size:13px;margin-top:8px" placeholder="// Legends (3)&#10;1 V: Streetkid&#10;…&#10;// Units (30)&#10;3 …">${esc(F.decklist)}</textarea>`;
+  h += `<button class="btn sec2" data-a="verParse" style="margin-top:8px">Pokaż zmiany</button>`;
+  if(prev){
+    h += `<div class="sec">Zmiany względem v${prev.n}</div><div class="card">${diffHTML(prev, {n:F.n, legends:F.legends, decklist:F.decklist.trim()})}</div>`;
+  }
+  h += `<label class="f">Legendy tej wersji</label>` + legendPicker();
+  if(F.id && d.versions.length>1) h += `<button class="btn danger" data-a="delVer" style="margin-top:20px">Usuń wersję v${F.n}</button>`;
+  return h;
+}
+function applyVerList(){
+  const P = parseDecklist(F.decklist);
+  if(P.legends.length && P.legends.length + P.unknown.length <= 3){
+    const bases = P.legends.map(id=>LEG.get(id).base.toLowerCase());
+    if(new Set(bases).size === bases.length) F.legends = [...P.legends];
+  }
+  if(P.unknown.length) toast(`Nie znam Legend: ${P.unknown.join(', ')} – dodaj je w Więcej → Legendy`);
 }
 const cardsPl = n => `${n} ${n===1?'karta':(n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14))?'karty':'kart'}`;
 function formImport(){
@@ -610,9 +813,17 @@ function formImport(){
     else if(!P.cardLines) h += `<div class="small" style="color:var(--loss);margin-top:8px">Nie znalazłem żadnych linii z kartami. Czy to na pewno lista z deck buildera?</div>`;
     else if(total<3) h += `<div class="small" style="margin-top:8px">Brakujące Legendy dobierzesz w następnym kroku.</div>`;
     h += `</div>`;
+    if(D.decks.length) h += `<label class="f">Zapisz jako</label><select data-f="target"><option value="new">Nowa talia</option>${D.decks.filter(d=>!d.archived || d.id===F.target).map(d=>`<option value="${d.id}" ${F.target===d.id?'selected':''}>Nowa wersja talii: ${esc(d.name)} (teraz v${curVer(d).n})</option>`).join('')}</select>`;
   }
   return h;
 }
+function suggestTarget(P){
+  const cands = [...D.decks].sort((a,b)=>(a.archived?1:0)-(b.archived?1:0));
+  if(P.name){ const d = cands.find(d=>normName(d.name)===normName(P.name)); if(d) return d.id; }
+  if(P.legends.length===3){ const d = cands.find(d=>sameSet(d.legends, P.legends)); if(d) return d.id; }
+  return 'new';
+}
+function doParse(text){ F.parsed = parseDecklist(text); F.newColors = {}; F.target = suggestTarget(F.parsed); }
 function formTour(){
   let h = `<label class="f">Nazwa turnieju</label><input type="text" data-f="name" value="${esc(F.name)}" placeholder="np. Night City Brawl – sklep X">`;
   h += `<label class="f">Data</label><input type="date" data-f="date" value="${esc(F.date)}">`;
@@ -638,32 +849,52 @@ function newMatchState(preset={}){
   let deckId = (t && t.deckId) || (tt && tt.deckId) || D.settings.lastDeckId;
   const active = D.decks.filter(d=>!d.archived);
   if(!deckById(deckId) || deckById(deckId).archived) deckId = active[0]?.id || D.decks[0]?.id || null;
-  return { kind:'match', id:null, deckId, tournamentId:tid, result:null, first:'', legends:[], manualColors:[], ptab:'all', date: tt ? tt.date : today(), note:'' };
+  const date = tt ? tt.date : today(), dk = deckById(deckId);
+  return { kind:'match', id:null, deckId, versionId: dk ? versionForDate(dk, date).id : null, verManual:false, tournamentId:tid, result:null, first:'', legends:[], manualColors:[], ptab:'all', date, note:'' };
 }
 const A = {
   tab(el){ S.tab = el.dataset.t; S.detail = null; render(); window.scrollTo(0,0); },
-  back(){ S.detail = null; render(); },
+  back(){ S.detail = (S.detail && S.detail.type==='ver') ? {type:'deck', id:S.detail.deckId} : null; render(); window.scrollTo(0,0); },
   newMatch(){ openSheet(newMatchState()); },
   newMatchTour(el){ openSheet(newMatchState({tournamentId: el.dataset.id})); },
   editMatch(el){
     const m = D.matches.find(x=>x.id===el.dataset.id); if(!m) return;
     const lc = legColors(m.opp.legends);
-    openSheet({ kind:'match', id:m.id, deckId:m.deckId, tournamentId:m.tournamentId, result:m.result, first:m.first||'', legends:[...m.opp.legends],
+    openSheet({ kind:'match', id:m.id, deckId:m.deckId, versionId:m.versionId, verManual:true, tournamentId:m.tournamentId, result:m.result, first:m.first||'', legends:[...m.opp.legends],
       manualColors: m.opp.colors.filter(c=>!lc.includes(c)), ptab:'all', date:m.date, note:m.note||'', created:m.created });
   },
   newDeck(){ openSheet({ kind:'deck', id:null, name:'', legends:[], manualColors:[], ptab:'all', archived:false }); },
   importDeck(){ openSheet({ kind:'import', text:'', parsed:null, newColors:{} }); },
-  parseImport(){ if(!F.text.trim()) return toast('Wklej najpierw listę talii'); F.parsed = parseDecklist(F.text); F.newColors = {}; renderSheet(); },
+  parseImport(){ if(!F.text.trim()) return toast('Wklej najpierw listę talii'); doParse(F.text); renderSheet(); },
   async pasteClip(){
     try{ const t = await navigator.clipboard.readText(); if(!t || !t.trim()) return toast('Schowek jest pusty');
-      F.text = t; F.parsed = parseDecklist(t); F.newColors = {}; renderSheet(); }
+      if(F.kind==='ver'){ F.decklist = t.trim(); applyVerList(); } else { F.text = t; doParse(t); }
+      renderSheet(); }
     catch(e){ toast('Brak dostępu do schowka – wklej ręcznie w pole poniżej'); }
   },
+  verParse(){ applyVerList(); renderSheet(); },
+  openDeck(el){ S.tab='decks'; S.detail = {type:'deck', id:el.dataset.id}; render(); window.scrollTo(0,0); },
+  openVer(el){ S.detail = {type:'ver', deckId:el.dataset.deck, id:el.dataset.id}; render(); window.scrollTo(0,0); },
+  newVer(el){ const d = deckById(el.dataset.id); if(!d) return; const cv = curVer(d), lc = legColors(cv.legends);
+    openSheet({ kind:'ver', deckId:d.id, id:null, n:cv.n+1, date:today(), note:'', decklist:cv.decklist||'', legends:[...cv.legends], manualColors:cv.colors.filter(c=>!lc.includes(c)), ptab:'all' }); },
+  editVer(el){ const d = deckById(el.dataset.deck), v = verById(d, el.dataset.id); if(!v) return; const lc = legColors(v.legends);
+    openSheet({ kind:'ver', deckId:d.id, id:v.id, n:v.n, date:v.date, note:v.note||'', decklist:v.decklist||'', legends:[...v.legends], manualColors:v.colors.filter(c=>!lc.includes(c)), ptab:'all' }); },
+  delVer(){
+    const d = deckById(F.deckId), v = verById(d, F.id); if(!v || d.versions.length<2) return;
+    const i = d.versions.indexOf(v), target = d.versions[i-1] || d.versions[i+1];
+    const ms = D.matches.filter(m=>m.versionId===v.id);
+    if(!confirm(`Usunąć wersję v${v.n}?${ms.length?` Jej mecze (${ms.length}) zostaną przeniesione do v${target.n}.`:''}`)) return;
+    ms.forEach(m=>m.versionId = target.id);
+    d.versions.splice(i,1); d.versions.forEach((x,k)=>x.n = k+1); syncDeck(d); save();
+    closeSheet(); S.tab='decks'; S.detail = {type:'deck', id:d.id}; render(); toast('Wersja usunięta');
+  },
+  verStats(el){ S.sf.deck = el.dataset.deck; S.sf.ver = el.dataset.id; S.sf.tour='all'; S.tab='stats'; S.detail=null; render(); window.scrollTo(0,0); },
+  vGroup(el){ S.vgroup = el.dataset.g; render(); },
   impColor(el){ const i = el.dataset.i, c = el.dataset.c; F.newColors[i] = F.newColors[i]===c ? undefined : c; renderSheet(); },
   sheetNewDeck(){ F = { kind:'deck', id:null, name:'', legends:[], manualColors:[], ptab:'all', archived:false, thenMatch:true }; renderSheet(); },
-  editDeck(el){ const d = deckById(el.dataset.id); if(!d) return; const lc = legColors(d.legends);
-    openSheet({ kind:'deck', id:d.id, name:d.name, legends:[...d.legends], manualColors:d.colors.filter(c=>!lc.includes(c)), ptab:'all', archived:!!d.archived, decklist:d.decklist||'' }); },
-  deckStats(el){ S.sf.deck = el.dataset.id; S.sf.tour='all'; S.tab='stats'; S.detail=null; render(); window.scrollTo(0,0); },
+  editDeck(el){ const d = deckById(el.dataset.id); if(!d) return;
+    openSheet({ kind:'deck', id:d.id, name:d.name, legends:[], manualColors:[], ptab:'all', archived:!!d.archived }); },
+  deckStats(el){ S.sf.deck = el.dataset.id; S.sf.ver = 'all'; S.sf.tour='all'; S.tab='stats'; S.detail=null; render(); window.scrollTo(0,0); },
   toggleArch(){ S.showArchived = !S.showArchived; },
   newTour(){ openSheet({ kind:'tour', id:null, name:'', date:today(), deckId: D.settings.lastDeckId && deckById(D.settings.lastDeckId) ? D.settings.lastDeckId : '', notes:'' }); },
   editTour(el){ const t = tourById(el.dataset.id); if(!t) return; openSheet({ kind:'tour', id:t.id, name:t.name, date:t.date, deckId:t.deckId||'', notes:t.notes||'' }); },
@@ -705,7 +936,7 @@ const A = {
   // ustawienia
   toggleLegend(el){ const id = el.dataset.id; D.hiddenLegends = D.hiddenLegends.includes(id) ? D.hiddenLegends.filter(x=>x!==id) : [...D.hiddenLegends, id]; save(); render(); },
   delLegend(el){ const id = el.dataset.id;
-    const used = D.matches.some(m=>m.opp.legends.includes(id)) || D.decks.some(d=>d.legends.includes(id));
+    const used = D.matches.some(m=>m.opp.legends.includes(id)) || D.decks.some(d=>d.versions.some(v=>v.legends.includes(id)));
     if(used){ alert('Ta Legenda jest użyta w meczach lub taliach. Możesz ją tylko ukryć.'); return; }
     if(!confirm('Usunąć tę Legendę?')) return;
     D.customLegends = D.customLegends.filter(l=>l.id!==id); save(); render(); },
@@ -720,7 +951,9 @@ const SAVE = {
     if(!F.result) return toast('Wybierz wynik meczu');
     if(!F.date) return toast('Podaj datę');
     const bye = F.result==='BYE';
-    const m = { id: F.id || uid(), date:F.date, deckId:F.deckId, tournamentId:F.tournamentId || null, result:F.result,
+    const dk = deckById(F.deckId);
+    const versionId = (dk && verById(dk, F.versionId)) ? F.versionId : (dk ? versionForDate(dk, F.date).id : null);
+    const m = { id: F.id || uid(), date:F.date, deckId:F.deckId, versionId, tournamentId:F.tournamentId || null, result:F.result,
       first: bye ? '' : F.first, opp: bye ? {legends:[],colors:[]} : {legends:[...F.legends], colors:finalColors()},
       note:F.note.trim(), created: F.created || Date.now() };
     const i = D.matches.findIndex(x=>x.id===m.id);
@@ -729,12 +962,17 @@ const SAVE = {
     save(); closeSheet(); toast(i>=0 ? 'Zapisano zmiany' : 'Mecz zapisany');
   },
   deck(){
+    if(F.id){   // edycja: tylko nazwa i status – skład zmienia się przez wersje
+      const d = deckById(F.id); if(!d) return closeSheet();
+      d.name = F.name.trim() || sortLegIds(d.legends).map(id=>LEG.get(id)?.base).join(' / ') || d.colors.join('');
+      d.archived = !!F.archived; save(); closeSheet(); toast('Talia zapisana'); return;
+    }
     if(!F.legends.length && !F.manualColors.length) return toast('Wybierz Legendy lub kolory talii');
     const name = F.name.trim() || sortLegIds(F.legends).map(id=>LEG.get(id)?.base).join(' / ') || finalColors().join('');
-    const d = { id:F.id || uid(), name, legends:[...F.legends], colors:finalColors(), archived:!!F.archived, created: (F.id && deckById(F.id)?.created) || Date.now() };
-    if(F.decklist) d.decklist = F.decklist;
-    const i = D.decks.findIndex(x=>x.id===d.id);
-    if(i>=0) D.decks[i] = d; else D.decks.push(d);
+    const now = Date.now();
+    const d = { id:uid(), name, archived:false, created:now,
+      versions:[{ id:uid(), n:1, date:today(), created:now, legends:[...F.legends], colors:finalColors(), decklist:F.decklist||'', note:'' }] };
+    syncDeck(d); D.decks.push(d);
     save();
     if(F.thenMatch){ const st = newMatchState(); st.deckId = d.id; F = st; renderSheet(); toast('Talia dodana'); return; }
     closeSheet(); toast('Talia zapisana');
@@ -765,9 +1003,34 @@ const SAVE = {
     save();
     const bases = legends.map(id=>LEG.get(id)?.base.toLowerCase());
     if(new Set(bases).size !== bases.length) toast('Uwaga: dwie Legendy o tej samej nazwie – popraw wybór');
+    const td = F.target && F.target!=='new' ? deckById(F.target) : null;
+    if(td){
+      F = { kind:'ver', deckId:td.id, id:null, n:curVer(td).n+1, date:today(), note:'', decklist:F.text.trim(), legends: legends.slice(0,3), manualColors:[], ptab:'all' };
+      renderSheet(); $('#sheet').scrollTop = 0; toast('Opisz zmiany i zapisz nową wersję'); return;
+    }
     F = { kind:'deck', id:null, name:P.name, legends, manualColors:[], ptab:'all', archived:false, decklist:F.text.trim() };
     renderSheet(); $('#sheet').scrollTop = 0;
     toast('Sprawdź i zapisz talię');
+  },
+  ver(){
+    const d = deckById(F.deckId); if(!d) return closeSheet();
+    if(!F.date) return toast('Podaj datę');
+    if(!F.legends.length && !F.manualColors.length) return toast('Wybierz Legendy lub kolory');
+    const colors = finalColors(), list = F.decklist.trim(), note = F.note.trim();
+    const isNew = !F.id;
+    if(F.id){
+      const v = verById(d, F.id); if(!v) return closeSheet();
+      Object.assign(v, { date:F.date, note, legends:[...F.legends], colors, decklist:list });
+    } else {
+      const cv = curVer(d);
+      const unchanged = sameSet(cv.legends, F.legends) && sameSet(cv.colors, colors) && (!list || list===(cv.decklist||'').trim());
+      if(unchanged && !note) return toast('Nic się nie zmieniło – zmień listę kart lub Legendy albo opisz zmianę');
+      if(F.date < cv.date && !confirm(`Data nowej wersji jest wcześniejsza niż v${cv.n} (${fmtDate(cv.date)}). Zapisać mimo to?`)) return;
+      d.versions.push({ id:uid(), n:cv.n+1, date:F.date, created:Date.now(), legends:[...F.legends], colors, decklist:list, note });
+    }
+    syncDeck(d); save(); closeSheet();
+    S.tab='decks'; S.detail = {type:'deck', id:d.id}; render(); window.scrollTo(0,0);
+    toast(isNew ? `Zapisano v${curVer(d).n} – nowe mecze będą liczone dla tej wersji` : 'Wersja poprawiona');
   },
   legend(){
     if(!F.base.trim()) return toast('Podaj nazwę Legendy');
@@ -821,23 +1084,49 @@ document.addEventListener('change', e => {
   const el = e.target;
   if(el.id==='importFile' && el.files[0]){ handleImport(el.files[0]); el.value=''; return; }
   if(F && el.dataset.f){
-    F[el.dataset.f] = el.value;
-    if(el.dataset.f==='tournamentId' && el.value){ const t = tourById(el.value); if(t){ if(t.deckId && deckById(t.deckId)) F.deckId = t.deckId; F.date = t.date; renderSheet(); } }
+    const f = el.dataset.f;
+    F[f] = el.value;
+    if(F.kind==='match'){
+      const autoVer = () => { const dk = deckById(F.deckId); if(dk) F.versionId = versionForDate(dk, F.date).id; };
+      if(f==='versionId') F.verManual = true;
+      if(f==='tournamentId' && el.value){ const t = tourById(el.value); if(t){ if(t.deckId && deckById(t.deckId)) F.deckId = t.deckId; F.date = t.date; F.verManual = false; autoVer(); renderSheet(); } }
+      if(f==='deckId'){ F.verManual = false; autoVer(); renderSheet(); }
+      if(f==='date' && !F.verManual){ autoVer(); const sel = document.querySelector('#sheet select[data-f=versionId]'); if(sel) sel.value = F.versionId; }
+    }
     return;
   }
-  if(el.dataset.a==='sfDeck'){ S.sf.deck = el.value; render(); }
+  if(el.dataset.a==='sfDeck'){ S.sf.deck = el.value; S.sf.ver = 'all'; render(); }
+  if(el.dataset.a==='sfVer'){ S.sf.ver = el.value; render(); }
   if(el.dataset.a==='sfTour'){ S.sf.tour = el.value; render(); }
 });
 document.addEventListener('paste', e => {
   const el = e.target;
   if(F && F.kind==='import' && el.dataset && el.dataset.f==='text')
-    setTimeout(()=>{ F.text = el.value; F.parsed = parseDecklist(F.text); F.newColors = {}; renderSheet(); }, 0);
+    setTimeout(()=>{ F.text = el.value; doParse(F.text); renderSheet(); }, 0);
+  if(F && F.kind==='ver' && el.dataset && el.dataset.f==='decklist')
+    setTimeout(()=>{ F.decklist = el.value; applyVerList(); renderSheet(); }, 0);
 });
 window.addEventListener('storage', e => { if(e.key===STORE){ D = load(); rebuildLegends(); if(!F) render(); } });
 
 render();
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
-if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* ---------- Aktualizacje aplikacji ----------
+   Nowa wersja z GitHuba pobiera się w tle. Gdy jest gotowa, pokazujemy baner „Odśwież”.
+   Dane (localStorage) są przypisane do adresu strony, więc odświeżenie ich nie dotyka. */
+function showUpdateBanner(){
+  if($('#updbar')) return;
+  const b = document.createElement('div'); b.id = 'updbar'; b.className = 'updbar';
+  b.innerHTML = `<span>Dostępna nowa wersja aplikacji. Twoje dane zostają.</span><button type="button">Odśwież</button>`;
+  b.querySelector('button').onclick = () => { if(F && !confirm('Masz otwarty formularz – niezapisane zmiany przepadną. Odświeżyć?')) return; location.reload(); };
+  document.body.appendChild(b);
+}
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if(hadController) showUpdateBanner(); });
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible') reg.update().catch(()=>{}); });
+  }).catch(()=>{});
+}
 </script>
 </body>
 </html>
