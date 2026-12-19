@@ -1026,7 +1026,14 @@ const SAVE = {
       const unchanged = sameSet(cv.legends, F.legends) && sameSet(cv.colors, colors) && (!list || list===(cv.decklist||'').trim());
       if(unchanged && !note) return toast('Nic się nie zmieniło – zmień listę kart lub Legendy albo opisz zmianę');
       if(F.date < cv.date && !confirm(`Data nowej wersji jest wcześniejsza niż v${cv.n} (${fmtDate(cv.date)}). Zapisać mimo to?`)) return;
-      d.versions.push({ id:uid(), n:cv.n+1, date:F.date, created:Date.now(), legends:[...F.legends], colors, decklist:list, note });
+      const nv = { id:uid(), n:cv.n+1, date:F.date, created:Date.now(), legends:[...F.legends], colors, decklist:list, note };
+      d.versions.push(nv);
+      // Zmiana wpisana wstecz: zaproponuj przeniesienie meczy rozegranych od tej daty do nowej wersji
+      if(F.date < today()){
+        const movable = D.matches.filter(m => m.deckId===d.id && m.versionId===cv.id && m.date >= F.date);
+        if(movable.length && confirm(`Masz ${movable.length} ${movable.length===1?'mecz':(movable.length%10>=2&&movable.length%10<=4&&!(movable.length%100>=12&&movable.length%100<=14))?'mecze':'meczy'} tej talii z datą od ${fmtDate(F.date)} (teraz w v${cv.n}). Przypisać je do nowej wersji v${nv.n}?`))
+          movable.forEach(m => m.versionId = nv.id);
+      }
     }
     syncDeck(d); save(); closeSheet();
     S.tab='decks'; S.detail = {type:'deck', id:d.id}; render(); window.scrollTo(0,0);
